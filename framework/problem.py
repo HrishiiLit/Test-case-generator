@@ -123,6 +123,7 @@ class Problem:
         self._custom_cases = []
         self._sample_cases_fns = []  # Functions generating explicit sample testcases
         self._literal_samples = []  # List of (input_text, output_text) literal samples
+        self.dropped_custom_cases = []  # List of (origin, error) for custom cases dropped due to spec violations
         #: Set to ``True`` to silence semantic-redundancy findings for specs
         #: where deliberate repeats (e.g. several constant-array cases) are
         #: part of the intended test suite.
@@ -402,6 +403,7 @@ class Problem:
         """
         all_cases = []
         seen = set(external_seen) if external_seen else set()
+        self.dropped_custom_cases = []
         self._redundancy_flags = []
         self._flagged = set()
         self._seen_texts = dict(external_texts) if external_texts else {}
@@ -525,6 +527,7 @@ class Problem:
                     "no test case; fix it in spec.py or drop it. First problem: %s",
                     origin, invalid_count, attempts, last_error,
                 )
+                self.dropped_custom_cases.append((origin, str(last_error)))
                 return None
             if last_error is not None:
                 raise RuntimeError(

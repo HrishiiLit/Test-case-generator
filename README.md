@@ -133,8 +133,10 @@ spec.add_testcases(
 | `Integer` | `Integer(name="N", min_value=1, max_value=100000)` |
 | `LongInteger` | `LongInteger(name="X", min_value=-10**18, max_value=10**18)` |
 | `Float` | `Float(name="P", min_value=0.0, max_value=1.0, decimals=6)` |
-| `String` | `String(name="S", length=10, alphabet="abc")` |
-| `Array` | `Array(name="A", size=N, min_value=1, max_value=100)` |
+| `String` (exact length) | `String(name="S", length=N, alphabet="abc")` |
+| `String` (length range) | `String(name="S", min_length=1, max_length=1000, alphabet="abc")` |
+| `Array` (exact size) | `Array(name="A", size=N, min_value=1, max_value=100)` |
+| `Array` (size range) | `Array(name="A", min_size=1, max_size=1000, min_value=1, max_value=100)` |
 | `Matrix` | `Matrix(name="M", rows=N, cols=N, min_value=0, max_value=100)` |
 | `Permutation` | `Permutation(name="P", size=N)` |
 | `Graph` | `Graph(name="G", num_vertices=N, num_edges=M)` |

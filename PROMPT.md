@@ -109,9 +109,15 @@ spec = Problem(name="Problem Name", testcases=N)
 VARIABLE = Integer(name="N", min_value=1, max_value=100000)
 VARIABLE = LongInteger(name="X", min_value=1, max_value=10**18)
 VARIABLE = Float(name="P", min_value=0.0, max_value=1.0, decimals=6)
-VARIABLE = Array(name="A", size=N, min_value=-10**9, max_value=10**9)
+# String: EXACT length vs VARIABLE length range
 VARIABLE = String(name="S", length=N, alphabet="abcdefghijklmnopqrstuvwxyz")
+VARIABLE = String(name="S", min_length=1, max_length=1000, alphabet="abcdefghijklmnopqrstuvwxyz")
+# Array: EXACT size vs VARIABLE size range
+VARIABLE = Array(name="A", size=N, min_value=-10**9, max_value=10**9)
+VARIABLE = Array(name="A", min_size=1, max_size=1000, min_value=-10**9, max_value=10**9)
+# Matrix: EXACT rows/cols vs ranges
 VARIABLE = Matrix(name="M", rows=N, cols=N, min_value=0, max_value=100)
+VARIABLE = Matrix(name="M", min_rows=1, max_rows=100, min_cols=1, max_cols=100, min_value=0, max_value=100)
 VARIABLE = Permutation(name="P", size=N, min_value=1, max_value=N)
 VARIABLE = Graph(name="G", num_vertices=N, num_edges=M, directed=False)
 VARIABLE = Tree(name="T", num_vertices=N)
@@ -141,7 +147,23 @@ spec.add_testcases(
 def my_special_case(rng):
     return {"N": 5, "A": [1, 2, 3, 4, 5]}
 spec.add_custom_case(my_special_case)
+
+# Literal sample test cases (MANDATORY: provide at least 3)
+spec.add_sample(sample_input_1, sample_output_1)
+spec.add_sample(sample_input_2, sample_output_2)
+spec.add_sample(sample_input_3, sample_output_3)
 ```
+
+### Literal Samples (`spec.add_sample`)
+
+**You MUST provide at least 3 literal samples in `spec.py` using `spec.add_sample(sample_in, sample_out)`.**
+
+If you do not define literal samples, the framework will automatically generate fallback sample cases using raw scalar bounds (e.g. `min_value` for each variable). For problems with inter-variable dependencies (such as $a \ne b$, $a, b \le n$, $n$ is even, $u \ne v$, graph connectivity, tree properties), raw scalar combinations will produce **illegal sample inputs** (e.g. $a = b$ or $n$ is odd) that get packaged into the problem's ZIP archive (`input00.txt`, `input01.txt`, etc.), breaking all contestant submissions!
+
+Guidelines for literal samples:
+1. **Sample 1**: The exact official example case from the problem statement / screenshot.
+2. **Sample 2 & 3**: Small, valid, hand-crafted edge cases (e.g., minimum valid $n$, boundary values that satisfy all constraints).
+3. The expected output should match what `solution.cpp` outputs for that input.
 
 ## Step 3: Write checker.py
 
@@ -222,8 +244,8 @@ def run_custom_checker(t_obj, r_obj):
     total = len(expected)
 
     r_obj.result = correct == total
-    r_obj.score = correct / total if total > 0 else 0.0
-    r_obj.message = f"{correct}/{total} correct"
+    r_obj.score = float(correct) / total if total > 0 else 0.0
+    r_obj.message = "{}/{} correct".format(correct, total)
 ```
 
 **Problem-specific validation (recompute answer from input):**
@@ -251,24 +273,37 @@ def run_custom_checker(t_obj, r_obj):
     else:
         r_obj.result = False
         r_obj.score = 0.0
-        r_obj.message = f"Expected {expected_answer}, got {output}"
+        r_obj.message = "Expected {}, got {}".format(expected_answer, output)
 ```
 
 ### Rules for checker.py
 
 1. **Always define `run_custom_checker(t_obj, r_obj)`** - this is the entry point HackerRank calls.
 
-2. **The checker stays out of the ZIP.** The generator only validates that this file exists and defines the entry point; it never copies it into the archive. The user attaches it separately through the contest's custom-checker setting, so nothing here depends on the checker travelling with the test data.
+2. **CRITICAL: NEVER USE F-STRINGS (`f"..."`)! MUST BE PYTHON 2.7 & 3 DUAL-COMPATIBLE:**
+   - HackerRank custom checkers often execute under **Python 2.7** by default (the script is saved and run as `Solution.py`).
+   - Python 2 cannot parse f-strings (`f"..."`) and will immediately fail at load time with:
+     ```
+     Custom Checker Error Message
+       File "Solution.py", line 48
+         r_obj.message = f"..."
+                          ^
+     SyntaxError: invalid syntax
+     ```
+   - **Always use `str.format()` or `%` formatting** (e.g. `"Test case {}: expected {}, got {}".format(idx, exp, val)`). Never write `f"..."`.
+   - **Always use `float(...)` for division**: `r_obj.score = float(passed) / total if total > 0 else 0.0`. In Python 2, `passed / total` does integer floor division (e.g., `5 / 10 == 0`).
 
-3. **Recompute the answer from input** when possible. Don't rely on `testcase_expected_output_path` alone - the checker should be self-contained.
+3. **The checker stays out of the ZIP.** The generator only validates that this file exists and defines the entry point; it never copies it into the archive. The user attaches it separately through the contest's custom-checker setting, so nothing here depends on the checker travelling with the test data.
 
-4. **Handle edge cases gracefully** - wrap logic in try/except and set `r_obj.result = False` with a clear error message on failure.
+4. **Recompute the answer from input** when possible. Don't rely on `testcase_expected_output_path` alone - the checker should be self-contained.
 
-5. **Never print to stdout** in the checker. Use `r_obj.message` for communication.
+5. **Handle edge cases gracefully** - wrap logic in try/except and set `r_obj.result = False` with a clear error message on failure.
 
-6. **Set meaningful messages** - the contestant sees `r_obj.message`. Use it to explain why the answer was wrong (e.g., "Wrong answer at line 3", "Route is not shortest").
+6. **Never print to stdout** in the checker. Use `r_obj.message` for communication.
 
-7. **Partial scoring** - set `r_obj.score` between 0.0 and 1.0 based on how much of the answer is correct. For many problems, binary (0.0 or 1.0) is fine.
+7. **Set meaningful messages** - the contestant sees `r_obj.message`. Use it to explain why the answer was wrong (e.g., "Wrong answer at line 3", "Route is not shortest").
+
+8. **Partial scoring** - set `r_obj.score` between 0.0 and 1.0 based on how much of the answer is correct. For many problems, binary (0.0 or 1.0) is fine. Always use `float(...)` so Python 2 computes a valid float.
 
 ### Rules for spec.py
 
@@ -290,7 +325,17 @@ def run_custom_checker(t_obj, r_obj):
    a = Array(name="a", size=n, min_value=1, max_value=10**9)
    ```
 
-5. **Multi-test format**: If solution reads `t` (test count) then loops, wrap per-test variables in `Blocks(...)`:
+5. **CRITICAL: Exact Length vs Variable Length (String & Array)**:
+   - When a problem specifies a string or array length that **varies** (e.g. *"the length of the string does not exceed 1000"* or *"1 <= |s| <= 1000"* without a separate count variable):
+     - **NEVER use `length=1000` or `size=1000`!** Passing `length=1000` forces every test case to be **strictly 1000 characters long**. Any shorter string (e.g., `"{a, b, c}"`, length 9) will FAIL validation and be dropped, and the generator will replace all your custom test cases with random gibberish filler!
+     - **ALWAYS use `min_length` and `max_length`** (or `min_size` and `max_size`):
+       ```python
+       line = String(name="line", min_length=2, max_length=1000, alphabet="abcdefghijklmnopqrstuvwxyz, {}")
+       arr = Array(name="arr", min_size=1, max_size=1000, min_value=1, max_value=10**9)
+       ```
+   - Use `length=N` or `size=N` **ONLY** when the length is bound to an exact variable $N$ read from input.
+
+6. **Multi-test format**: If solution reads `t` (test count) then loops, wrap per-test variables in `Blocks(...)`:
    ```python
    t = Integer(name="t", min_value=1, max_value=100)
    n = Integer(name="n", min_value=1, max_value=100000)
@@ -638,6 +683,16 @@ For each custom case, confirm:
 - [ ] Multi-test cases use `"__blocks__"`, and `"t"` equals `len(blocks)`.
 - [ ] No two custom cases produce identical rendered input.
 - [ ] `spec.input(...)` order matches the `cin`/`scanf` order in solution.cpp.
+- [ ] Inter-variable & relational constraints (e.g., `a != b`, `n % 2 == 0`, `a <= n`,
+      graph connectivity, tree acyclicity) are strictly satisfied in all custom cases.
+- [ ] Variable-length strings/arrays: If string length or array size has an upper bound without
+      a count variable (e.g. 'length does not exceed 1000'), confirm you used
+      `min_length=..., max_length=...` (or `min_size=..., max_size=...`), **NOT** `length=1000`.
+- [ ] `spec.py` includes at least 3 `spec.add_sample(sample_in, sample_out)` calls
+      so the framework does not auto-generate illegal fallback samples from raw scalar bounds.
+- [ ] `checker.py` contains **ZERO f-strings (`f"..."`)** — uses `str.format(...)` or `%`
+      so it never crashes with `SyntaxError` on HackerRank's Python 2.7 runner.
+- [ ] `checker.py` uses `float(...)` for division when setting `r_obj.score`.
 
 If any value cannot be made legal, change the value - never widen the declared
 bound to fit a literal.

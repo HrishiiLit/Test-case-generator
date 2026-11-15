@@ -436,6 +436,20 @@ def process_problem(prob_dir, seed, timeout, no_solve, keep, report=False,
         write_testcase(spec, values, tc_dir, "", i, exe_path, timeout, no_solve)
         written_cases += 1
 
+    custom_dropped = len(getattr(spec, "dropped_custom_cases", []))
+    if custom_dropped:
+        dropped += custom_dropped
+        summary["status"] = (
+            f"warning ({custom_dropped} dropped custom case{'s' if custom_dropped > 1 else ''})"
+        )
+        console.line("")
+        console.plain(
+            f"WARNING: {custom_dropped} custom test case(s) violated spec constraints and were dropped:"
+        )
+        for orig, err in spec.dropped_custom_cases:
+            console.plain(f"  * {orig}: {err}")
+        console.line("")
+
     summary.update(
         samples=written_samples,
         cases=written_cases,

@@ -504,6 +504,129 @@
         }
         .hr-warning strong { color: var(--status-warn); }
 
+        /* GUI SHOWCASE CARD */
+        .gui-banner {
+            background: linear-gradient(135deg, rgba(201,168,76,0.1) 0%, rgba(26,26,26,0.95) 100%);
+            border: 1px solid var(--border-accent);
+            border-radius: var(--radius-lg);
+            padding: 2.25rem;
+            margin-bottom: 3.5rem;
+            box-shadow: var(--shadow-glow);
+        }
+        .gui-banner-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        .gui-banner-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .gui-banner-title i {
+            color: var(--accent);
+            font-size: 1.75rem;
+        }
+        .gui-badge {
+            background: var(--accent);
+            color: var(--text-inverse);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.25rem 0.65rem;
+            border-radius: 100px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .gui-banner-lede {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            max-width: 75ch;
+            margin-bottom: 1.5rem;
+        }
+        .gui-launch-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 1rem 1.25rem;
+        }
+        .gui-launch-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .gui-launch-item code {
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            color: var(--accent-hover);
+            background: var(--bg-tertiary);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+        }
+        .gui-workflow-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+        }
+        .gui-step-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 1.25rem;
+            transition: all 0.25s;
+        }
+        .gui-step-card:hover {
+            border-color: var(--border-accent);
+            transform: translateY(-2px);
+        }
+        .gui-step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.75rem;
+            height: 1.75rem;
+            border-radius: 50%;
+            background: var(--accent-light);
+            color: var(--accent);
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+        }
+        .gui-step-title {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            margin-bottom: 0.35rem;
+            color: var(--text-primary);
+        }
+        .gui-step-desc {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+        .gui-step-desc code {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 0.1rem 0.3rem;
+            color: var(--text-primary);
+        }
+
         @media (max-width: 1024px) {
             .hero { grid-template-columns: 1fr; gap: 3rem; padding: 3rem 1.5rem; }
             .hero-content { padding-right: 0; text-align: left; }
@@ -516,6 +639,7 @@
             .run-section { grid-template-columns: 1fr; }
             .hr-grid { grid-template-columns: 1fr; gap: 2.5rem; }
             .cli-grid { grid-template-columns: 1fr; }
+            .gui-workflow-grid { grid-template-columns: repeat(2, 1fr); }
         }
 
         @media (max-width: 768px) {
@@ -537,6 +661,8 @@
             .overview-stats { grid-template-columns: 1fr; gap: 1rem; }
             .types-grid { grid-template-columns: 1fr; }
             .tech-stack { grid-template-columns: 1fr; }
+            .gui-workflow-grid { grid-template-columns: 1fr; }
+            .gui-banner { padding: 1.5rem 1rem; }
             .footer-content { flex-direction: column; gap: 1.5rem; text-align: center; }
             .footer-links { flex-wrap: wrap; justify-content: center; }
             .docker-alt { padding: 1.125rem; }
@@ -586,15 +712,15 @@
                     Open Source Tool
                 </div>
                 <h1 id="hero-title">Competitive programming test generation, simplified.</h1>
-                <p>A folder-driven framework for generating deterministic testcases. No JSON config — just folders, solutions, and spec files. Works with C++17 and Python 3.10+.</p>
+                <p>A folder-driven framework for generating deterministic testcases. No JSON config — just folders, solutions, and spec files. Works with C++17 and Python 3.10+, featuring both an interactive Desktop GUI and a powerful CLI.</p>
                 <div class="hero-actions">
-                    <a href="https://github.com/HrishiiLit/Test-case-generator" class="btn btn-primary" target="_blank" rel="noopener">
+                    <a href="#run" class="btn btn-primary">
+                        <i class="ph ph-browsers"></i>
+                        Launch GUI / Quick Start
+                    </a>
+                    <a href="https://github.com/HrishiiLit/Test-case-generator" class="btn btn-secondary" target="_blank" rel="noopener">
                         <i class="ph ph-github-logo"></i>
                         View Source
-                    </a>
-                    <a href="#run" class="btn btn-secondary">
-                        <i class="ph ph-play-circle"></i>
-                        Quick Start
                     </a>
                 </div>
             </div>
@@ -747,6 +873,13 @@ spec.add_testcases(
                     <h3>Custom Judging (Optional)</h3>
                     <p>Need partial scoring or custom validation? Drop a checker.py into the problem folder &mdash; the generator validates it but keeps it out of the ZIP. Without one, HackerRank uses exact-match comparison by default.</p>
                 </div>
+                <div class="feature-card reveal reveal-delay-2">
+                    <div class="feature-icon">
+                        <i class="ph ph-browsers"></i>
+                    </div>
+                    <h3>Desktop GUI Interface</h3>
+                    <p>Launch the graphical app with <code>py gui.py</code> or double-click <code>run_gui.bat</code>. Features automated requirement installation (Python, g++), visual contest/problem management, 1-click clipboard paste, in-app code editor, and live log console.</p>
+                </div>
             </div>
         </section>
 
@@ -761,6 +894,16 @@ spec.add_testcases(
             </div>
             <div class="structure-tree reveal">
 <span class="folder">testcase-generator/</span>
+├── <span class="file">gui.py</span>                 <span class="comment"># Desktop GUI entry point</span>
+├── <span class="file">run_gui.bat</span>            <span class="comment"># Windows 1-click batch launcher</span>
+├── <span class="folder">gui/</span>                   <span class="comment"># Desktop GUI application package</span>
+│   ├── <span class="file">app.py</span>             <span class="comment"># Main application window & navigation controller</span>
+│   ├── <span class="file">setup_wizard.py</span>    <span class="comment"># Automated dependency checker & installer</span>
+│   ├── <span class="file">contest_manager.py</span> <span class="comment"># Contest list & folder manager</span>
+│   ├── <span class="file">problem_manager.py</span> <span class="comment"># Problem list & status monitor</span>
+│   ├── <span class="file">problem_workspace.py</span><span class="comment"># Problem workbench, clipboard paste & generator</span>
+│   ├── <span class="folder">components/</span>        <span class="comment"># Reusable widgets (file cards, logs, toasts, dialogs)</span>
+│   └── <span class="folder">utils/</span>             <span class="comment"># Dependency detection, CLI runner & config</span>
 ├── <span class="file">generate_tests.py</span>      <span class="comment"># Main CLI entry point</span>
 ├── <span class="file">PROMPT.md</span>              <span class="comment"># LLM prompt for generating spec.py + checker.py</span>
 ├── <span class="file">FRAMEWORK_PROMPT.md</span>    <span class="comment"># Quick API reference (optional, for human reference)</span>
@@ -1092,11 +1235,11 @@ spec.add_custom_case(my_case)</pre>
                     <h3>Advanced Strategies</h3>
                     <p>Expanded graph and tree strategies. More complex topologies and edge case generators for challenging problems.</p>
                 </div>
-                <div class="roadmap-item">
+                <div class="roadmap-item completed">
                     <div class="roadmap-dot"></div>
-                    <div class="roadmap-phase">Phase 4 - Planned</div>
-                    <h3>Web Interface</h3>
-                    <p>A browser-based UI for visualizing testcases, debugging generation, and managing contests without the terminal.</p>
+                    <div class="roadmap-phase">Phase 4 - Complete</div>
+                    <h3>Desktop GUI Application</h3>
+                    <p>Modern graphical interface with automated setup wizards, visual contest and problem management, 1-click clipboard pasting, and live execution logging.</p>
                 </div>
             </div>
         </section>
@@ -1108,9 +1251,77 @@ spec.add_custom_case(my_case)</pre>
                     <i class="ph ph-play"></i>
                     Quick Start
                 </div>
-                <h2 id="run-title" class="section-title">Seven steps, no guesswork</h2>
-                <p class="section-subtitle">Every step shows the exact folder, exact file name, and exact command. Follow them top to bottom.</p>
+                <h2 id="run-title" class="section-title">Choose your preferred workflow</h2>
+                <p class="section-subtitle">Use the visual Desktop GUI for a 1-click clipboard workflow, or run directly in the terminal or Docker.</p>
             </div>
+
+            <!-- GUI BANNER -->
+            <div class="gui-banner reveal">
+                <div class="gui-banner-header">
+                    <div class="gui-banner-title">
+                        <i class="ph ph-sparkle"></i>
+                        <span>Method 1: Interactive Desktop GUI</span>
+                    </div>
+                    <span class="gui-badge">Recommended</span>
+                </div>
+                <p class="gui-banner-lede">
+                    The fastest, most visual way to build contests and problems. It features an automated requirement installer, direct 1-click clipboard pasting for your solution and spec files, in-app code viewing, and live execution logging.
+                </p>
+                <div class="gui-launch-row">
+                    <div class="gui-launch-item">
+                        <span><strong>Windows (1-click):</strong></span>
+                        <span>Double-click <code>run_gui.bat</code></span>
+                    </div>
+                    <div class="gui-launch-item" style="margin-left: auto;">
+                        <span><strong>Terminal:</strong></span>
+                        <code>py gui.py</code> or <code>python gui.py</code>
+                    </div>
+                </div>
+
+                <div class="gui-workflow-grid">
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">1</div>
+                        <div class="gui-step-title">Automated Setup Wizard</div>
+                        <div class="gui-step-desc">On first launch, it verifies Python 3.10+, g++ (C++17), and libraries. Missing tools can be auto-installed with one click.</div>
+                    </div>
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">2</div>
+                        <div class="gui-step-title">Contest & Problem Folders</div>
+                        <div class="gui-step-desc">Create contests and problems visually. The GUI manages the underlying directory structure and validates names automatically.</div>
+                    </div>
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">3</div>
+                        <div class="gui-step-title">1-Click PROMPT.md Copy</div>
+                        <div class="gui-step-desc">Click <code>📋 Copy PROMPT.md</code> inside any problem to copy the full AI generation prompt straight to your clipboard.</div>
+                    </div>
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">4</div>
+                        <div class="gui-step-title">Instant Clipboard Paste</div>
+                        <div class="gui-step-desc">Click <code>📋 Paste from Clipboard</code> on the <code>solution.cpp</code>, <code>spec.py</code>, and <code>checker.py</code> cards. Code fences are stripped automatically.</div>
+                    </div>
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">5</div>
+                        <div class="gui-step-title">Generate & Live Stream</div>
+                        <div class="gui-step-desc">Click <code>▶ Generate Testcases</code>. The built-in console streams compilation, case generation, and validator output in real time.</div>
+                    </div>
+                    <div class="gui-step-card">
+                        <div class="gui-step-num">6</div>
+                        <div class="gui-step-title">Direct ZIP Reveal</div>
+                        <div class="gui-step-desc">Click <code>📦 Open ZIP</code> to immediately reveal the HackerRank-ready ZIP archive in Windows File Explorer.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CLI & DOCKER SECTION HEADER -->
+            <div style="margin-bottom: 2rem;">
+                <h3 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;">
+                    Method 2: Command Line (CLI) & Docker
+                </h3>
+                <p style="color: var(--text-secondary); font-size: 0.9375rem;">
+                    Prefer the terminal? Run the generator directly with standard CLI commands or inside a Docker container.
+                </p>
+            </div>
+
             <div class="run-section">
                 <div class="run-steps reveal">
                     <div class="run-step">

@@ -4,7 +4,26 @@ A folder-driven framework for generating competitive-programming testcases. No J
 
 Requires Python 3.10+ and a C++17 compiler (g++), **or** just Docker Desktop — see [Running with Docker](#running-with-docker).
 
-## Quick Start
+## Quick Start (GUI)
+
+The simplest way to use Testcase Generator is via the desktop graphical interface:
+
+```bash
+# Windows: Double-click run_gui.bat or run:
+py gui.py
+
+# Or with python:
+python gui.py
+```
+
+The GUI includes:
+- **Automated setup wizard**: detects and automatically installs missing tools (Python, `g++`, pip packages).
+- **Contest & problem manager**: visual folder creation, deletion, and exploration.
+- **Problem workspace**: 1-click clipboard paste for `solution.cpp`, `spec.py`, and `checker.py`.
+- **Clipboard prompt copy**: dedicated button to copy `PROMPT.md` for feeding to ChatGPT/Claude.
+- **Integrated execution**: live streaming console for generation, dry-runs, and instant ZIP access.
+
+## Quick Start (CLI)
 
 ```
 1. Create contest folder:    contests/MyContest/

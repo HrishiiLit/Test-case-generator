@@ -28,12 +28,23 @@ class CommandRunner:
         return self._is_running
 
     def cancel(self):
-        """Terminate the active running process if any."""
+        """Terminate the active running process and any child processes."""
         if self._current_process and self._is_running:
             try:
-                self._current_process.terminate()
+                pid = self._current_process.pid
+                if sys.platform == "win32":
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(pid)],
+                        capture_output=True,
+                        creationflags=subprocess.CREATE_NO_WINDOW,
+                    )
+                else:
+                    self._current_process.kill()
             except Exception:
-                pass
+                try:
+                    self._current_process.kill()
+                except Exception:
+                    pass
 
     def run(
         self,

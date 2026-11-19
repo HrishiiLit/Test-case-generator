@@ -1,4 +1,5 @@
 """Dependency detection and automated installation utilities."""
+import importlib.util
 import os
 import re
 import shutil
@@ -57,9 +58,10 @@ def check_gpp() -> Dict[str, Any]:
             capture_output=True,
             text=True,
             timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
         first_line = proc.stdout.splitlines()[0] if proc.stdout else "g++ detected"
-        match = re.search(r"(\d+\.\d+(\.\d+)?)", first_line)
+        match = re.search(r"(\d+(\.\d+)*)", first_line)
         version_str = match.group(1) if match else "Unknown"
         return {
             "name": "g++ (C++17 Compiler)",
@@ -83,18 +85,19 @@ def check_gpp() -> Dict[str, Any]:
 
 
 def check_pip_package(package_name: str) -> Dict[str, Any]:
-    """Check if a Python package is importable in current environment."""
+    """Check if a Python package is installed without executing heavy imports."""
     try:
-        __import__(package_name)
+        spec = importlib.util.find_spec(package_name)
+        installed = spec is not None
         return {
             "name": f"Python Package: {package_name}",
             "package": package_name,
-            "found": True,
-            "valid": True,
-            "detail": "Installed",
-            "can_auto_install": False,
+            "found": installed,
+            "valid": installed,
+            "detail": "Installed" if installed else "Missing",
+            "can_auto_install": not installed,
         }
-    except ImportError:
+    except Exception:
         return {
             "name": f"Python Package: {package_name}",
             "package": package_name,
@@ -124,6 +127,7 @@ def check_docker() -> Dict[str, Any]:
             capture_output=True,
             text=True,
             timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
         return {
             "name": "Docker (Optional)",
@@ -209,6 +213,12 @@ def install_gpp_windows(log_callback: Optional[Callable[[str], None]] = None) ->
         return False
 
     winget_path = shutil.which("winget")
+    if not winget_path:
+        local_app_data = os.environ.get("LOCALAPPDATA", "")
+        candidate = os.path.join(local_app_data, "Microsoft", "WindowsApps", "winget.exe")
+        if os.path.exists(candidate):
+            winget_path = candidate
+
     if not winget_path:
         if log_callback:
             log_callback("Windows Package Manager (winget) was not found in PATH.\n")

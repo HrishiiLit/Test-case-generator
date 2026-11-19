@@ -36,6 +36,17 @@ class CodeViewerDialog(ctk.CTkToplevel):
         self._load_file()
         self._center(parent)
 
+        self.bind("<Escape>", lambda e: self.destroy())
+        if not self.read_only:
+            self.bind("<Control-s>", lambda e: (self._save_file(), "break")[1])
+
+    def destroy(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        super().destroy()
+
     def _center(self, parent):
         self.update_idletasks()
         pw, ph = parent.winfo_width(), parent.winfo_height()
@@ -175,6 +186,7 @@ class CodeViewerDialog(ctk.CTkToplevel):
     def _open_external(self):
         if not self.file_path.exists():
             # Create an empty file first
+            self.file_path.parent.mkdir(parents=True, exist_ok=True)
             self.file_path.touch()
 
         try:

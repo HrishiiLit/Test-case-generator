@@ -375,6 +375,11 @@ class ProblemManager(ctk.CTkFrame):
             on_confirm=_do_del,
         )
 
+    def destroy(self):
+        if self.runner.is_running:
+            self.runner.cancel()
+        super().destroy()
+
     def _generate(self, problem_filter: Optional[str] = None, dry_run: bool = False):
         if self.runner.is_running:
             ToastNotification.show(self.winfo_toplevel(), "A task is already running!", "warning")
@@ -388,8 +393,12 @@ class ProblemManager(ctk.CTkFrame):
             self.log_panel.append_line(text)
 
         def _done(success: bool, code: int):
-            self.log_panel.set_status("SUCCESS" if success else "FAILED", "success" if success else "error")
-            self.after(500, self.refresh)
+            def _apply():
+                if not self.winfo_exists():
+                    return
+                self.log_panel.set_status("SUCCESS" if success else "FAILED", "success" if success else "error")
+                self.refresh()
+            self.after(0, _apply)
 
         self.runner.run(
             contest_name=self.contest_name,

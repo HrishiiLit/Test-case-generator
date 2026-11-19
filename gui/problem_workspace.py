@@ -210,6 +210,18 @@ class ProblemWorkspace(ctk.CTkFrame):
         )
         self.dry_btn.pack(side="left", padx=6)
 
+        self.stop_btn = ctk.CTkButton(
+            exec_top,
+            text="⏹ Stop",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=36,
+            width=80,
+            fg_color="#C42B1C",
+            hover_color="#8A180E",
+            command=self._stop_run,
+        )
+        # Not packed initially; shown only while running
+
         self.report_btn = ctk.CTkButton(
             exec_top,
             text="📊 View Report",
@@ -319,8 +331,7 @@ class ProblemWorkspace(ctk.CTkFrame):
 
         try:
             if sys.platform == "win32":
-                # Select file in explorer
-                subprocess.run(f'explorer /select,"{zip_file.resolve()}"', shell=True)
+                subprocess.run(["explorer.exe", f"/select,{zip_file.resolve()}"])
             elif sys.platform == "darwin":
                 subprocess.run(["open", "-R", str(zip_file)])
             else:
@@ -340,6 +351,17 @@ class ProblemWorkspace(ctk.CTkFrame):
             title=f"Report — {self.problem_name}",
             read_only=True,
         )
+
+    def _stop_run(self):
+        if self.runner.is_running:
+            self.runner.cancel()
+            self.log_panel.append_line("\n[CANCELLATION REQUESTED BY USER]\n")
+            ToastNotification.show(self.winfo_toplevel(), "Cancelling execution...", "warning")
+
+    def destroy(self):
+        if self.runner.is_running:
+            self.runner.cancel()
+        super().destroy()
 
     def _start_run(self, dry_run: bool = False):
         if self.runner.is_running:
@@ -373,32 +395,25 @@ class ProblemWorkspace(ctk.CTkFrame):
         self.log_panel.set_status("RUNNING", "running")
         self.gen_btn.configure(state="disabled")
         self.dry_btn.configure(state="disabled")
+        self.stop_btn.pack(side="left", padx=6, after=self.dry_btn)
 
         def _line(text: str):
             self.log_panel.append_line(text)
 
         def _done(success: bool, code: int):
-            self.gen_btn.configure(state="normal")
-            self.dry_btn.configure(state="normal")
-            self.log_panel.set_status("SUCCESS" if success else "FAILED", "success" if success else "error")
-            self.refresh_all()
-            if success and not dry_run:
-                ToastNotification.show(
-                    self.winfo_toplevel(),
-                    f"Test cases & {self.problem_name}.zip generated successfully!",
-                    "success",
-                    duration_ms=4000,
-                )
-
-        self.runner.run(
-            contest_name=self.contest_name,
-            problem_filter=self.problem_name,
-            seed=seed,
-            timeout=timeout,
-            dry_run=dry_run,
-            no_solve=self.no_solve_var.get(),
-            report=True,
-            use_docker=cfg.get("use_docker", False),
-            line_callback=_line,
-            done_callback=_done,
-        )
+            def _apply():
+                if not self.winfo_exists():
+                    return
+                self.stop_btn.pack_forget()
+                self.gen_btn.configure(state="normal")
+                self.dry_btn.configure(state="normal")
+                self.log_panel.set_status("SUCCESS" if success else "FAILED", "success" if success else "error")
+                self.refresh_all()
+                if success and not dry_run:
+                    ToastNotification.show(
+                        self.winfo_toplevel(),
+                        f"Test cases & {self.problem_name}.zip generated successfully!",
+                        "success",
+                        duration_ms=4000,
+                    )
+            self.after(0, _apply)

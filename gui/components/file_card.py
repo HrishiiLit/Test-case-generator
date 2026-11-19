@@ -1,5 +1,6 @@
 """Reusable card component for solution.cpp, spec.py, and checker.py."""
 import os
+import re
 import sys
 import shutil
 import subprocess
@@ -230,13 +231,19 @@ class FileCard(ctk.CTkFrame):
             )
             return
 
-        # Simple sanity check for markdown code fences (e.g. ```cpp ... ``` or ```python ... ```)
+        # Intelligent extraction of code inside markdown code fences (e.g. from ChatGPT/Claude)
         cleaned = content.strip()
-        if cleaned.startswith("```"):
+        code_block_match = re.search(r"```(?:cpp|c\+\+|py|python)?\s*\n([\s\S]*?)\n```", cleaned, re.IGNORECASE)
+        if code_block_match:
+            cleaned = code_block_match.group(1).strip()
+        elif cleaned.startswith("```"):
             lines = cleaned.splitlines()
-            if len(lines) >= 2 and lines[-1].strip() == "```":
-                # Strip the opening and closing fence
-                cleaned = "\n".join(lines[1:-1])
+            if len(lines) >= 2:
+                last_idx = len(lines) - 1
+                while last_idx > 0 and lines[last_idx].strip() != "```":
+                    last_idx -= 1
+                if last_idx > 0:
+                    cleaned = "\n".join(lines[1:last_idx]).strip()
 
         try:
             self.problem_dir.mkdir(parents=True, exist_ok=True)

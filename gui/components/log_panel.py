@@ -2,6 +2,7 @@
 import customtkinter as ctk
 import pyperclip
 from typing import Optional
+from gui.components.toast import ToastNotification
 
 
 class LogPanel(ctk.CTkFrame):
@@ -88,11 +89,16 @@ class LogPanel(ctk.CTkFrame):
     def append_line(self, line: str):
         """Append line safely from any thread."""
         def _append():
+            if not self.winfo_exists() or not self.textbox.winfo_exists():
+                return
             self.textbox.insert("end", line)
             if self.autoscroll_var.get():
                 self.textbox.see("end")
 
-        self.after(0, _append)
+        try:
+            self.after(0, _append)
+        except Exception:
+            pass
 
     def set_status(self, status: str, kind: str = "neutral"):
         """Update the status pill (e.g. RUNNING, SUCCESS, FAILED, IDLE)."""
@@ -105,19 +111,26 @@ class LogPanel(ctk.CTkFrame):
         text_col, bg_col = color_map.get(kind, color_map["neutral"])
 
         def _update():
+            if not self.winfo_exists() or not self.status_badge.winfo_exists():
+                return
             self.status_badge.configure(
                 text=status.upper(),
                 text_color=text_col,
                 fg_color=bg_col,
             )
 
-        self.after(0, _update)
+        try:
+            self.after(0, _update)
+        except Exception:
+            pass
 
     def clear(self):
-        self.textbox.delete("1.0", "end")
-        self.set_status("IDLE", "neutral")
+        if self.winfo_exists() and self.textbox.winfo_exists():
+            self.textbox.delete("1.0", "end")
+            self.set_status("IDLE", "neutral")
 
     def _copy_log(self):
         content = self.textbox.get("1.0", "end-1c")
         if content:
             pyperclip.copy(content)
+            ToastNotification.show(self.winfo_toplevel(), "Log copied to clipboard!", "info")

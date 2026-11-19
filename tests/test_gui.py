@@ -87,3 +87,46 @@ def test_command_runner_dry_run():
     assert code == 0
     full_output = "".join(lines)
     assert "Problem_1" in full_output
+
+
+def test_windows_reserved_names_validation():
+    """Verify that Windows reserved device names are in the exclusion list."""
+    from gui.components.dialogs import WINDOWS_RESERVED_NAMES
+
+    for reserved in ["CON", "PRN", "AUX", "NUL", "COM1", "LPT1"]:
+        assert reserved in WINDOWS_RESERVED_NAMES
+
+
+def test_code_fence_extraction():
+    """Verify extraction of code enclosed in markdown code fences with preamble/postamble."""
+    import re
+
+    raw_ai_response = (
+        "Here is the solution for your problem:\n\n"
+        "```cpp\n"
+        "#include <iostream>\n"
+        "using namespace std;\n"
+        "int main() { return 0; }\n"
+        "```\n\n"
+        "Let me know if you need optimizations!"
+    )
+
+    cleaned = raw_ai_response.strip()
+    match = re.search(r"```(?:cpp|c\+\+|py|python)?\s*\n([\s\S]*?)\n```", cleaned, re.IGNORECASE)
+    assert match is not None
+    extracted = match.group(1).strip()
+    assert "#include <iostream>" in extracted
+    assert "Here is the solution" not in extracted
+    assert "optimizations" not in extracted
+
+
+def test_check_pip_package_spec():
+    """Verify non-importing check_pip_package correctly detects present and missing modules."""
+    res_present = deps.check_pip_package("pytest")
+    assert res_present["found"] is True
+    assert res_present["valid"] is True
+
+    res_missing = deps.check_pip_package("totally_nonexistent_package_foo_bar_xyz")
+    assert res_missing["found"] is False
+    assert res_missing["valid"] is False
+    assert res_missing["can_auto_install"] is True

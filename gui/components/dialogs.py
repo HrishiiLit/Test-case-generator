@@ -4,6 +4,13 @@ import customtkinter as ctk
 from typing import Optional, Callable
 
 
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+}
+
+
 class InputDialog(ctk.CTkToplevel):
     """Modern input dialog for naming contests or problems."""
 
@@ -110,6 +117,10 @@ class InputDialog(ctk.CTkToplevel):
             # Auto convert spaces to underscores
             val = val.replace(" ", "_")
 
+        if val.upper() in WINDOWS_RESERVED_NAMES:
+            self.error_lbl.configure(text=f"'{val}' is a Windows reserved system name.")
+            return
+
         # Validate alphanumeric and underscore/dash
         if not re.match(r"^[A-Za-z0-9_\-]+$", val):
             self.error_lbl.configure(text="Only letters, numbers, hyphens and underscores allowed.")
@@ -179,13 +190,20 @@ class ConfirmDialog(ctk.CTkToplevel):
         )
         ok_btn.pack(side="right")
 
+        self.bind("<Escape>", lambda e: self.destroy())
+        self.bind("<Return>", lambda e: self._do_confirm())
+
         self.update_idletasks()
         pw, ph = parent.winfo_width(), parent.winfo_height()
         px, py = parent.winfo_x(), parent.winfo_y()
         w, h = self.winfo_width(), self.winfo_height()
-        self.geometry(f"+{px + (pw - w) // 2}+{py + (ph - h) // 2}")
+        self.geometry(f"+{max(0, px + (pw - w) // 2)}+{max(0, py + (ph - h) // 2)}")
 
     def _do_confirm(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
         if self.on_confirm:
             self.on_confirm()
         self.destroy()

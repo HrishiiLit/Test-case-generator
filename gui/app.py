@@ -106,6 +106,12 @@ class TestcaseGeneratorApp(ctk.CTk):
 
     def _clear_screen(self):
         if self.current_screen and self.current_screen.winfo_exists():
+            runner = getattr(self.current_screen, "runner", None)
+            if runner and hasattr(runner, "cancel"):
+                try:
+                    runner.cancel()
+                except Exception:
+                    pass
             self.current_screen.destroy()
             self.current_screen = None
 
@@ -169,6 +175,14 @@ class SettingsModal(ctk.CTkToplevel):
 
         self._build_ui()
         self._center(parent)
+        self.bind("<Escape>", lambda e: self.destroy())
+
+    def destroy(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        super().destroy()
 
     def _center(self, parent):
         self.update_idletasks()

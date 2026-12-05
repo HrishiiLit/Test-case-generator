@@ -903,7 +903,7 @@ spec.add_testcases(
 │   ├── <span class="file">problem_manager.py</span> <span class="comment"># Problem list & status monitor</span>
 │   ├── <span class="file">problem_workspace.py</span><span class="comment"># Problem workbench, clipboard paste & generator</span>
 │   ├── <span class="folder">components/</span>        <span class="comment"># Reusable widgets (file cards, logs, toasts, dialogs)</span>
-│   └── <span class="folder">utils/</span>             <span class="comment"># Dependency detection, CLI runner & config</span>
+│   └── <span class="folder">utils/</span>             <span class="comment"># Dependency detection, prompt builder, runner & config</span>
 ├── <span class="file">generate_tests.py</span>      <span class="comment"># Main CLI entry point</span>
 ├── <span class="file">PROMPT.md</span>              <span class="comment"># LLM prompt for generating spec.py + checker.py</span>
 ├── <span class="file">FRAMEWORK_PROMPT.md</span>    <span class="comment"># Quick API reference (optional, for human reference)</span>
@@ -1265,7 +1265,7 @@ spec.add_custom_case(my_case)</pre>
                     <span class="gui-badge">Recommended</span>
                 </div>
                 <p class="gui-banner-lede">
-                    The fastest, most visual way to build contests and problems. It features an automated requirement installer, direct 1-click clipboard pasting for your solution and spec files, in-app code viewing, and live execution logging.
+                    The fastest, most visual way to build contests and problems. It features an automated requirement installer, customizable <code>PROMPT.md</code> copying (testcase count &amp; TLE/MLE targeting), direct 1-click clipboard pasting for your solution and spec files, in-app code viewing, and live execution logging.
                 </p>
                 <div class="gui-launch-row">
                     <div class="gui-launch-item">
@@ -1291,8 +1291,8 @@ spec.add_custom_case(my_case)</pre>
                     </div>
                     <div class="gui-step-card">
                         <div class="gui-step-num">3</div>
-                        <div class="gui-step-title">1-Click PROMPT.md Copy</div>
-                        <div class="gui-step-desc">Click <code>📋 Copy PROMPT.md</code> inside any problem to copy the full AI generation prompt straight to your clipboard.</div>
+                        <div class="gui-step-title">Tailored PROMPT.md Copy</div>
+                        <div class="gui-step-desc">Click <code>📋 Copy PROMPT.md</code> inside any problem, choose your testcase count (default 15) and optional TLE/MLE stress targets, and copy the updated AI generation prompt to your clipboard.</div>
                     </div>
                     <div class="gui-step-card">
                         <div class="gui-step-num">4</div>

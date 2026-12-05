@@ -20,7 +20,7 @@ The GUI includes:
 - **Automated setup wizard**: detects and automatically installs missing tools (Python, `g++`, pip packages).
 - **Contest & problem manager**: visual folder creation, deletion, and exploration.
 - **Problem workspace**: 1-click clipboard paste for `solution.cpp`, `spec.py`, and `checker.py`.
-- **Clipboard prompt copy**: dedicated button to copy `PROMPT.md` for feeding to ChatGPT/Claude.
+- **Tailored clipboard prompt copy**: choose the number of testcases (default `15`) and optional TLE/MLE stress targets before copying `PROMPT.md` for ChatGPT/Claude/Gemini.
 - **Integrated execution**: live streaming console for generation, dry-runs, and instant ZIP access.
 
 ## Quick Start (CLI)
@@ -86,6 +86,9 @@ Notes:
 
 ```
 testcase-generator/
+├── gui.py                 # Desktop GUI entry point
+├── run_gui.bat            # Windows 1-click GUI launcher
+├── gui/                   # Desktop GUI package (wizard, managers, workspace, prompt builder)
 ├── generate_tests.py      # Main CLI
 ├── PROMPT.md              # LLM prompt for generating spec.py + checker.py
 ├── FRAMEWORK_PROMPT.md    # Quick API reference (optional, for human reference)

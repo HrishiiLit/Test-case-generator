@@ -6,6 +6,7 @@ import customtkinter as ctk
 
 from gui.utils.config import load_config, save_config, update_config_key
 from gui.utils import deps
+from gui.utils.prompt import DEFAULT_TESTCASE_COUNT, parse_testcase_count
 from gui.setup_wizard import SetupWizard
 from gui.contest_manager import ContestManager
 from gui.problem_manager import ProblemManager
@@ -168,7 +169,7 @@ class SettingsModal(ctk.CTkToplevel):
         self.parent_app = parent
         self.on_save = on_save
         self.title("Settings")
-        self.geometry("480x380")
+        self.geometry("480x420")
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
@@ -218,6 +219,14 @@ class SettingsModal(ctk.CTkToplevel):
         self.timeout_entry = ctk.CTkEntry(row2, width=120)
         self.timeout_entry.insert(0, str(cfg.get("default_timeout", 30)))
         self.timeout_entry.pack(side="left")
+
+        # Default Testcases Count
+        row_tc = ctk.CTkFrame(container, fg_color="transparent")
+        row_tc.pack(fill="x", pady=6)
+        ctk.CTkLabel(row_tc, text="Default Testcases Count:", width=180, anchor="w").pack(side="left")
+        self.testcases_entry = ctk.CTkEntry(row_tc, width=120)
+        self.testcases_entry.insert(0, str(cfg.get("default_testcases", DEFAULT_TESTCASE_COUNT)))
+        self.testcases_entry.pack(side="left")
 
         # Docker Mode
         row3 = ctk.CTkFrame(container, fg_color="transparent")
@@ -279,6 +288,11 @@ class SettingsModal(ctk.CTkToplevel):
 
         try:
             cfg["default_timeout"] = int(self.timeout_entry.get().strip())
+        except ValueError:
+            pass
+
+        try:
+            cfg["default_testcases"] = parse_testcase_count(self.testcases_entry.get())
         except ValueError:
             pass
 

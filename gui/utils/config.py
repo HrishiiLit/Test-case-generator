@@ -11,6 +11,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "color_theme": "blue",
     "default_seed": 12345,
     "default_timeout": 30,
+    "default_testcases": 15,
     "use_docker": False,
     "last_contest": "",
     "last_problem": "",

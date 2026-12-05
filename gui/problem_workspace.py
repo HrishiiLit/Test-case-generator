@@ -11,8 +11,14 @@ from gui.components.file_card import FileCard
 from gui.components.log_panel import LogPanel
 from gui.components.toast import ToastNotification
 from gui.components.code_viewer import CodeViewerDialog
+from gui.components.dialogs import CopyPromptDialog
 from gui.utils.runner import CommandRunner
 from gui.utils.config import load_config
+from gui.utils.prompt import (
+    DEFAULT_TESTCASE_COUNT,
+    build_prompt_with_testcase_count,
+    format_failure_mode_summary,
+)
 
 
 class ProblemWorkspace(ctk.CTkFrame):
@@ -295,17 +301,45 @@ class ProblemWorkspace(ctk.CTkFrame):
         self.refresh_all()
 
     def _copy_prompt_md(self):
-        """Read PROMPT.md from root and copy to clipboard."""
+        """Prompt user for testcase count, update prompt text, and copy to clipboard."""
+        if not self.prompt_md_path.exists():
+            ToastNotification.show(self.winfo_toplevel(), "PROMPT.md not found in project root!", "error")
+            return
+
+        cfg = load_config()
+        default_count = cfg.get("default_testcases", DEFAULT_TESTCASE_COUNT)
+        CopyPromptDialog(
+            self.winfo_toplevel(),
+            default_count=default_count,
+            on_copy=self._perform_copy_prompt,
+        )
+
+    def _perform_copy_prompt(
+        self,
+        testcase_count: int,
+        target_tle: bool = False,
+        target_mle: bool = False,
+    ):
+        """Read PROMPT.md, inject testcase count and TLE/MLE targets, and copy to clipboard."""
         if not self.prompt_md_path.exists():
             ToastNotification.show(self.winfo_toplevel(), "PROMPT.md not found in project root!", "error")
             return
 
         try:
-            prompt_text = self.prompt_md_path.read_text(encoding="utf-8")
+            raw_text = self.prompt_md_path.read_text(encoding="utf-8")
+            prompt_text = build_prompt_with_testcase_count(
+                raw_text,
+                testcase_count,
+                target_tle=target_tle,
+                target_mle=target_mle,
+            )
             pyperclip.copy(prompt_text)
+            unit = "testcase" if testcase_count == 1 else "testcases"
+            mode_summary = format_failure_mode_summary(target_tle, target_mle)
+            details = f"{testcase_count} {unit}, {mode_summary}" if mode_summary else f"{testcase_count} {unit}"
             ToastNotification.show(
                 self.winfo_toplevel(),
-                "Copied PROMPT.md to clipboard! Paste into your LLM.",
+                f"Copied PROMPT.md ({details}) to clipboard! Paste into your LLM.",
                 "success",
                 duration_ms=3500,
             )

@@ -130,3 +130,98 @@ def test_check_pip_package_spec():
     assert res_missing["found"] is False
     assert res_missing["valid"] is False
     assert res_missing["can_auto_install"] is True
+
+
+def test_parse_testcase_count():
+    """Validate testcase count parsing and bounds checks."""
+    from gui.utils.prompt import DEFAULT_TESTCASE_COUNT, parse_testcase_count
+
+    assert DEFAULT_TESTCASE_COUNT == 15
+    assert config.DEFAULT_CONFIG["default_testcases"] == 15
+    assert parse_testcase_count("15") == 15
+    assert parse_testcase_count("  42  ") == 42
+
+    for bad in ["", "   ", "abc", "0", "-5", "1001", "12.5"]:
+        with pytest.raises(ValueError):
+            parse_testcase_count(bad)
+
+
+def test_build_prompt_with_testcase_count():
+    """Verify PROMPT.md is updated consistently with the selected testcase count."""
+    from gui.utils.prompt import build_prompt_with_testcase_count
+
+    prompt_path = Path(__file__).resolve().parent.parent / "PROMPT.md"
+    raw = prompt_path.read_text(encoding="utf-8")
+
+    updated = build_prompt_with_testcase_count(raw, 25)
+    assert 'spec = Problem(name="Problem Name", testcases=25)' in updated
+    assert "10. **testcases count**: Set to 25 test cases total." in updated
+    assert "**Target Testcases Count:**" in updated
+    assert "exactly 25 test cases" in updated
+    assert "Set to 10 test cases total." not in updated
+
+    # Re-applying with a different count updates rather than duplicating the banner
+    re_updated = build_prompt_with_testcase_count(updated, 15)
+    assert 'spec = Problem(name="Problem Name", testcases=15)' in re_updated
+    assert "10. **testcases count**: Set to 15 test cases total." in re_updated
+    assert re_updated.count("**Target Testcases Count:**") == 1
+
+
+def test_copy_prompt_dialog_import():
+    """Ensure CopyPromptDialog imports cleanly alongside dialogs."""
+    from gui.components.dialogs import CopyPromptDialog
+
+    assert 15 in CopyPromptDialog.PRESETS
+
+
+def test_build_prompt_tle_and_mle_targeting():
+    """Verify TLE and MLE flags customize PROMPT.md cleanly and idempotently."""
+    from gui.utils.prompt import (
+        build_prompt_with_testcase_count,
+        format_failure_mode_summary,
+    )
+
+    assert format_failure_mode_summary(False, False) == ""
+    assert format_failure_mode_summary(True, False) == "TLE"
+    assert format_failure_mode_summary(False, True) == "MLE"
+    assert format_failure_mode_summary(True, True) == "TLE + MLE"
+
+    prompt_path = Path(__file__).resolve().parent.parent / "PROMPT.md"
+    raw = prompt_path.read_text(encoding="utf-8")
+
+    # Standard (neither TLE nor MLE forced)
+    std_prompt = build_prompt_with_testcase_count(raw, 15, target_tle=False, target_mle=False)
+    assert "**Stress Target" not in std_prompt
+    assert "### MLE Considerations (Enabled)" not in std_prompt
+    assert "**Step 3: Skip TLE if not needed**" in std_prompt
+
+    # TLE only
+    tle_prompt = build_prompt_with_testcase_count(raw, 20, target_tle=True, target_mle=False)
+    assert "**Stress Target (TLE):**" in tle_prompt
+    assert "**Step 3: TLE Targeting ENABLED (Required)**" in tle_prompt
+    assert "**Step 3: Skip TLE if not needed**" not in tle_prompt
+    assert "**TLE Target:**" in tle_prompt
+    assert "### MLE Considerations (Enabled)" not in tle_prompt
+
+    # MLE only
+    mle_prompt = build_prompt_with_testcase_count(raw, 15, target_tle=False, target_mle=True)
+    assert "**Stress Target (MLE):**" in mle_prompt
+    assert "### MLE Considerations (Enabled)" in mle_prompt
+    assert "case_mle_stress" in mle_prompt
+    assert "**MLE Target:**" in mle_prompt
+    assert "**Step 3: Skip TLE if not needed**" in mle_prompt
+
+    # Both TLE and MLE
+    both_prompt = build_prompt_with_testcase_count(raw, 30, target_tle=True, target_mle=True)
+    assert "**Stress Target (TLE + MLE):**" in both_prompt
+    assert "**Step 3: TLE Targeting ENABLED (Required)**" in both_prompt
+    assert both_prompt.count("### MLE Considerations (Enabled)") == 1
+    assert both_prompt.count("**TLE Target:**") == 1
+    assert both_prompt.count("**MLE Target:**") == 1
+
+    # Re-applying MLE-off removes MLE section cleanly without duplication
+    reapplied = build_prompt_with_testcase_count(both_prompt, 15, target_tle=True, target_mle=False)
+    assert reapplied.count("**Target Testcases Count:**") == 1
+    assert "**Stress Target (TLE):**" in reapplied
+    assert "### MLE Considerations (Enabled)" not in reapplied
+    assert "**MLE Target:**" not in reapplied

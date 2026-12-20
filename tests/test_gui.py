@@ -225,3 +225,100 @@ def test_build_prompt_tle_and_mle_targeting():
     assert "**Stress Target (TLE):**" in reapplied
     assert "### MLE Considerations (Enabled)" not in reapplied
     assert "**MLE Target:**" not in reapplied
+
+
+def test_problem_workspace_start_and_stop_run(monkeypatch):
+    """Ensure ProblemWorkspace._start_run actually invokes runner.run and _stop_run recovers cleanly."""
+    import customtkinter as ctk
+    from gui.problem_workspace import ProblemWorkspace
+
+    root = ctk.CTk()
+    root.withdraw()
+    try:
+        ws = ProblemWorkspace(
+            root,
+            contest_name="Sample_contest",
+            problem_name="Problem_1",
+            on_back=lambda: None,
+        )
+
+        called = []
+
+        def fake_run(**kwargs):
+            called.append(kwargs)
+            kwargs["done_callback"](True, 0)
+
+        monkeypatch.setattr(ws.runner, "run", fake_run)
+        ws._start_run(dry_run=True)
+        root.update()
+
+        assert len(called) == 1
+        assert called[0]["contest_name"] == "Sample_contest"
+        assert called[0]["problem_filter"] == "Problem_1"
+        assert called[0]["dry_run"] is True
+        assert ws.gen_btn.cget("state") == "normal"
+
+        # Verify _stop_run recovers buttons cleanly even when runner is not running
+        ws.gen_btn.configure(state="disabled")
+        ws._stop_run()
+        assert ws.gen_btn.cget("state") == "normal"
+    finally:
+        root.destroy()
+
+
+def test_double_click_opens_contest_and_problem():
+    """Verify double-clicking contest or problem card triggers navigation without firing on buttons."""
+    import customtkinter as ctk
+    from gui.contest_manager import ContestManager
+    from gui.problem_manager import ProblemManager
+
+    root = ctk.CTk()
+    root.deiconify()
+    try:
+        opened_contests = []
+        cm = ContestManager(
+            root,
+            on_open_contest=lambda c: opened_contests.append(c),
+            on_goto_setup=lambda: None,
+        )
+        cm.pack()
+        root.update()
+
+        contest_cards = cm.list_frame.winfo_children()
+        assert len(contest_cards) >= 1
+        first_card = contest_cards[0]
+        left_frame = first_card.winfo_children()[0]
+        title_row = left_frame.winfo_children()[0]
+        title_lbl = title_row.winfo_children()[0]
+
+        for _ in range(2):
+            title_lbl._label.event_generate("<Button-1>")
+            title_lbl._label.event_generate("<ButtonRelease-1>")
+        root.update()
+        assert len(opened_contests) == 1
+
+        opened_problems = []
+        pm = ProblemManager(
+            root,
+            contest_name="Sample_contest",
+            on_back=lambda: None,
+            on_open_problem=lambda c, p: opened_problems.append((c, p)),
+        )
+        pm.pack()
+        root.update()
+
+        prob_cards = pm.list_frame.winfo_children()
+        assert len(prob_cards) >= 1
+        p_card = prob_cards[0]
+        p_left = p_card.winfo_children()[0]
+        p_title_row = p_left.winfo_children()[0]
+        p_lbl = p_title_row.winfo_children()[0]
+
+        for _ in range(2):
+            p_lbl._label.event_generate("<Button-1>")
+            p_lbl._label.event_generate("<ButtonRelease-1>")
+        root.update()
+        assert len(opened_problems) == 1
+        assert opened_problems[0][0] == "Sample_contest"
+    finally:
+        root.destroy()

@@ -1,17 +1,30 @@
 """Problem Workspace Screen: The core workflow hub for a single problem."""
 import os
+import re
 import sys
 import subprocess
 from pathlib import Path
 import customtkinter as ctk
 import pyperclip
-from typing import Callable, Optional
+from typing import Callable
 
 from gui.components.file_card import FileCard
 from gui.components.log_panel import LogPanel
 from gui.components.toast import ToastNotification
 from gui.components.code_viewer import CodeViewerDialog
 from gui.components.dialogs import CopyPromptDialog
+from gui.theme import (
+    PALETTE,
+    PAD_PAGE_X,
+    RADIUS_CARD,
+    RADIUS_CONTROL,
+    font_body,
+    font_caption,
+    font_heading,
+    font_mono,
+    font_subheading,
+    font_title,
+)
 from gui.utils.runner import CommandRunner
 from gui.utils.config import load_config
 from gui.utils.prompt import (
@@ -46,10 +59,23 @@ class ProblemWorkspace(ctk.CTkFrame):
         self._build_ui()
         self.refresh_all()
 
+    def _extract_spec_title(self) -> str:
+        spec_file = self.problem_dir / "spec.py"
+        if not spec_file.exists():
+            return ""
+        try:
+            content = spec_file.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r'Problem\s*\(\s*name\s*=\s*["\']([^"\']+)["\']', content)
+            if m:
+                return m.group(1).strip()
+        except Exception:
+            pass
+        return ""
+
     def _build_ui(self):
-        # 1. Top Bar: Back button, Breadcrumb & Prominent Action Buttons
+        # 1. Top Bar: Back button, Title/Breadcrumb & Prominent Action Buttons
         top_bar = ctk.CTkFrame(self, fg_color="transparent")
-        top_bar.pack(fill="x", padx=24, pady=(16, 8))
+        top_bar.pack(fill="x", padx=PAD_PAGE_X, pady=(18, 10))
 
         left_nav = ctk.CTkFrame(top_bar, fg_color="transparent")
         left_nav.pack(side="left")
@@ -57,23 +83,28 @@ class ProblemWorkspace(ctk.CTkFrame):
         back_btn = ctk.CTkButton(
             left_nav,
             text=f"← {self.contest_name}",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            width=100,
-            height=32,
+            font=font_caption(),
+            width=108,
+            height=34,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self.on_back,
         )
-        back_btn.pack(side="left", padx=(0, 12))
+        back_btn.pack(side="left", padx=(0, 14))
 
         title_box = ctk.CTkFrame(left_nav, fg_color="transparent")
         title_box.pack(side="left")
 
         self.title_lbl = ctk.CTkLabel(
             title_box,
-            text=f"📄 {self.problem_name}",
-            font=ctk.CTkFont(size=20, weight="bold"),
+            text=self.problem_name,
+            font=font_title(),
+            text_color=PALETTE["text_primary"],
             anchor="w",
         )
         self.title_lbl.pack(anchor="w")
@@ -81,72 +112,91 @@ class ProblemWorkspace(ctk.CTkFrame):
         self.breadcrumb_lbl = ctk.CTkLabel(
             title_box,
             text=f"contests / {self.contest_name} / {self.problem_name}",
-            font=ctk.CTkFont(size=11),
-            text_color="gray",
+            font=font_mono(11),
+            text_color=PALETTE["text_secondary"],
             anchor="w",
         )
         self.breadcrumb_lbl.pack(anchor="w")
 
-        # Right-side actions: PROMPT.md Copy + Folder Opening
+        # Right-side actions: PROMPT.md Copy + Folder + ZIP Reveal
         right_actions = ctk.CTkFrame(top_bar, fg_color="transparent")
         right_actions.pack(side="right")
 
-        # COPY PROMPT.MD BUTTON (Prominent primary UI feature)
         self.copy_prompt_btn = ctk.CTkButton(
             right_actions,
-            text="📋 Copy PROMPT.md",
-            font=ctk.CTkFont(size=13, weight="bold"),
-            height=34,
-            fg_color="#0078D4",
-            hover_color="#005A9E",
+            text="Copy PROMPT.md",
+            font=font_subheading(),
+            height=36,
+            width=142,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["primary"],
+            hover_color=PALETTE["primary_hover"],
+            text_color=PALETTE["on_accent"],
+            cursor="hand2",
             command=self._copy_prompt_md,
         )
         self.copy_prompt_btn.pack(side="left", padx=4)
 
-        open_folder_btn = ctk.CTkButton(
+        ctk.CTkButton(
             right_actions,
-            text="📂 Problem Folder",
-            font=ctk.CTkFont(size=12),
-            height=34,
+            text="Problem Folder",
+            font=font_caption(),
+            height=36,
+            width=112,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self._open_problem_folder,
-        )
-        open_folder_btn.pack(side="left", padx=4)
+        ).pack(side="left", padx=4)
 
         self.open_zip_btn = ctk.CTkButton(
             right_actions,
-            text="📦 Open ZIP",
-            font=ctk.CTkFont(size=12),
-            height=34,
+            text="No ZIP",
+            font=font_caption(),
+            height=36,
+            width=120,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_secondary"],
+            cursor="hand2",
             command=self._reveal_zip,
         )
         self.open_zip_btn.pack(side="left", padx=(4, 0))
 
-        # 2. Main Scrollable Container for Files & Generator
-        self.content_frame = ctk.CTkScrollableFrame(self, corner_radius=10)
-        self.content_frame.pack(fill="both", expand=True, padx=24, pady=4)
+        # 2. Main Scrollable Container for Files & Execution Controls
+        self.content_frame = ctk.CTkScrollableFrame(
+            self,
+            corner_radius=RADIUS_CARD,
+            fg_color=PALETTE["bg_surface"],
+            border_width=1,
+            border_color=PALETTE["border"],
+        )
+        self.content_frame.pack(fill="both", expand=True, padx=PAD_PAGE_X, pady=(0, 12))
 
-        # File Cards Section
+        # Section header + compact workflow steps
         section_hdr = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        section_hdr.pack(fill="x", padx=4, pady=(6, 8))
+        section_hdr.pack(fill="x", padx=8, pady=(8, 8))
 
         ctk.CTkLabel(
             section_hdr,
             text="Problem Source Files",
-            font=ctk.CTkFont(size=15, weight="bold"),
+            font=font_heading(),
+            text_color=PALETTE["text_primary"],
         ).pack(side="left")
 
         ctk.CTkLabel(
             section_hdr,
-            text="Paste your code into each card directly from your clipboard",
-            font=ctk.CTkFont(size=12),
-            text_color="gray",
-        ).pack(side="left", padx=10)
+            text="1. Copy PROMPT.md   →   2. Paste files below   →   3. Generate Testcases",
+            font=font_caption(),
+            text_color=PALETTE["text_secondary"],
+        ).pack(side="right")
 
         # 3 File Cards Grid
         cards_container = ctk.CTkFrame(self.content_frame, fg_color="transparent")
@@ -158,140 +208,202 @@ class ProblemWorkspace(ctk.CTkFrame):
             filename="solution.cpp",
             problem_dir=self.problem_dir,
             is_required=True,
-            description="Oracle solution used to generate and verify expected outputs.",
+            description="Oracle C++17 solution used to compute and verify expected outputs.",
             on_file_changed=self._on_files_updated,
         )
-        self.card_solution.grid(row=0, column=0, padx=5, pady=5, sticky="nsew")
+        self.card_solution.grid(row=0, column=0, padx=6, pady=4, sticky="nsew")
 
         self.card_spec = FileCard(
             cards_container,
             filename="spec.py",
             problem_dir=self.problem_dir,
             is_required=True,
-            description="Testcase generator specification & boundary test strategies.",
+            description="Testcase generator specification, constraints, and strategies.",
             on_file_changed=self._on_files_updated,
         )
-        self.card_spec.grid(row=0, column=1, padx=5, pady=5, sticky="nsew")
+        self.card_spec.grid(row=0, column=1, padx=6, pady=4, sticky="nsew")
 
         self.card_checker = FileCard(
             cards_container,
             filename="checker.py",
             problem_dir=self.problem_dir,
             is_required=False,
-            description="Optional custom judge for HackerRank (partial credit / floats).",
+            description="Optional HackerRank custom judge for partial scoring or floats.",
             on_file_changed=self._on_files_updated,
         )
-        self.card_checker.grid(row=0, column=2, padx=5, pady=5, sticky="nsew")
+        self.card_checker.grid(row=0, column=2, padx=6, pady=4, sticky="nsew")
 
-        # 3. Execution Toolbar Section
-        exec_box = ctk.CTkFrame(self.content_frame, corner_radius=8, fg_color=("gray92", "gray17"))
-        exec_box.pack(fill="x", padx=4, pady=(6, 12))
+        # 3. Elevated Execution Toolbar Section
+        exec_box = ctk.CTkFrame(
+            self.content_frame,
+            corner_radius=RADIUS_CARD,
+            fg_color=PALETTE["bg_card"],
+            border_width=1,
+            border_color=PALETTE["border"],
+        )
+        exec_box.pack(fill="x", padx=10, pady=(6, 10))
 
         exec_top = ctk.CTkFrame(exec_box, fg_color="transparent")
-        exec_top.pack(fill="x", padx=16, pady=(12, 6))
+        exec_top.pack(fill="x", padx=16, pady=12)
 
-        # Main Generation Buttons
+        # Primary Generation Buttons
         self.gen_btn = ctk.CTkButton(
             exec_top,
-            text="▶ Generate Testcases",
-            font=ctk.CTkFont(size=13, weight="bold"),
-            height=36,
-            width=170,
-            fg_color="#107C41",
-            hover_color="#0B5A2F",
+            text="▸ Generate Testcases",
+            font=font_subheading(),
+            height=38,
+            width=182,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["success"],
+            hover_color=PALETTE["success_hover"],
+            text_color=PALETTE["on_accent"],
+            cursor="hand2",
             command=lambda: self._start_run(dry_run=False),
         )
-        self.gen_btn.pack(side="left", padx=(0, 6))
+        self.gen_btn.pack(side="left", padx=(0, 8))
 
         self.dry_btn = ctk.CTkButton(
             exec_top,
-            text="👁 Dry Run",
-            font=ctk.CTkFont(size=12),
-            height=36,
-            width=100,
+            text="Dry Run",
+            font=font_body(),
+            height=38,
+            width=96,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=lambda: self._start_run(dry_run=True),
         )
-        self.dry_btn.pack(side="left", padx=6)
+        self.dry_btn.pack(side="left", padx=4)
 
         self.stop_btn = ctk.CTkButton(
             exec_top,
-            text="⏹ Stop",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=36,
-            width=80,
-            fg_color="#C42B1C",
-            hover_color="#8A180E",
+            text="■ Stop",
+            font=font_subheading(),
+            height=38,
+            width=84,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["danger"],
+            hover_color=PALETTE["danger_hover"],
+            text_color=PALETTE["on_accent"],
+            cursor="hand2",
             command=self._stop_run,
         )
-        # Not packed initially; shown only while running
+        # Packed only while running
 
         self.report_btn = ctk.CTkButton(
             exec_top,
-            text="📊 View Report",
-            font=ctk.CTkFont(size=12),
-            height=36,
-            width=110,
+            text="View Report",
+            font=font_body(),
+            height=38,
+            width=106,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self._view_report,
         )
         self.report_btn.pack(side="left", padx=6)
 
-        # Options on right
+        # Run Options on right
         opts_frame = ctk.CTkFrame(exec_top, fg_color="transparent")
         opts_frame.pack(side="right")
 
-        # Seed option
-        ctk.CTkLabel(opts_frame, text="Seed:", font=ctk.CTkFont(size=11), text_color="gray").pack(side="left", padx=(6, 2))
-        self.seed_entry = ctk.CTkEntry(opts_frame, width=65, height=28, font=ctk.CTkFont(size=11))
-        self.seed_entry.insert(0, "12345")
-        self.seed_entry.pack(side="left", padx=(0, 8))
+        cfg = load_config()
 
-        # Timeout option
-        ctk.CTkLabel(opts_frame, text="Timeout (s):", font=ctk.CTkFont(size=11), text_color="gray").pack(side="left", padx=(6, 2))
-        self.timeout_entry = ctk.CTkEntry(opts_frame, width=50, height=28, font=ctk.CTkFont(size=11))
-        self.timeout_entry.insert(0, "30")
-        self.timeout_entry.pack(side="left", padx=(0, 8))
+        ctk.CTkLabel(
+            opts_frame,
+            text="Seed",
+            font=font_caption(),
+            text_color=PALETTE["text_secondary"],
+        ).pack(side="left", padx=(6, 4))
+        self.seed_entry = ctk.CTkEntry(
+            opts_frame,
+            width=72,
+            height=30,
+            corner_radius=RADIUS_CONTROL,
+            font=font_mono(11),
+            fg_color=PALETTE["bg_elevated"],
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+        )
+        self.seed_entry.insert(0, str(cfg.get("default_seed", 12345)))
+        self.seed_entry.pack(side="left", padx=(0, 10))
 
-        # Checkboxes
+        ctk.CTkLabel(
+            opts_frame,
+            text="Timeout (s)",
+            font=font_caption(),
+            text_color=PALETTE["text_secondary"],
+        ).pack(side="left", padx=(4, 4))
+        self.timeout_entry = ctk.CTkEntry(
+            opts_frame,
+            width=54,
+            height=30,
+            corner_radius=RADIUS_CONTROL,
+            font=font_mono(11),
+            fg_color=PALETTE["bg_elevated"],
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+        )
+        self.timeout_entry.insert(0, str(cfg.get("default_timeout", 30)))
+        self.timeout_entry.pack(side="left", padx=(0, 12))
+
         self.no_solve_var = ctk.BooleanVar(value=False)
         self.no_solve_cb = ctk.CTkCheckBox(
             opts_frame,
             text="No-solve (inputs only)",
             variable=self.no_solve_var,
-            font=ctk.CTkFont(size=11),
+            font=font_caption(),
+            text_color=PALETTE["text_primary"],
             checkbox_width=16,
             checkbox_height=16,
+            border_width=2,
         )
-        self.no_solve_cb.pack(side="left", padx=6)
+        self.no_solve_cb.pack(side="left")
 
-        # 4. Real-time Output Log
-        self.log_panel = LogPanel(self, title=f"Run Output — {self.problem_name}", height=180)
-        self.log_panel.pack(fill="x", padx=24, pady=(4, 16))
+        # 4. Real-time Output Log Console
+        self.log_panel = LogPanel(
+            self,
+            title=f"Run Output — {self.problem_name}",
+            height=190,
+            on_stop=self._stop_run,
+        )
+        self.log_panel.pack(fill="x", padx=PAD_PAGE_X, pady=(0, 18))
 
     def refresh_all(self):
-        """Refresh file cards and zip status."""
+        """Refresh file cards, problem header title, and ZIP/report status."""
         self.card_solution.refresh()
         self.card_spec.refresh()
         self.card_checker.refresh()
+
+        spec_title = self._extract_spec_title()
+        display_title = f"{self.problem_name}  ·  {spec_title}" if spec_title else self.problem_name
+        self.title_lbl.configure(text=display_title)
 
         zip_file = self.problem_dir / f"{self.problem_name}.zip"
         if zip_file.exists():
             size_kb = zip_file.stat().st_size / 1024
             self.open_zip_btn.configure(
-                text=f"📦 ZIP ({size_kb:.1f} KB)",
+                text=f"Open ZIP ({size_kb:.1f} KB)",
                 state="normal",
-                text_color="#107C41",
+                fg_color=PALETTE["success_soft"],
+                border_color=PALETTE["success_border"],
+                text_color=PALETTE["success_text"],
             )
         else:
             self.open_zip_btn.configure(
-                text="📦 No ZIP",
+                text="No ZIP Yet",
                 state="disabled",
-                text_color="gray",
+                fg_color="transparent",
+                border_color=PALETTE["border"],
+                text_color=PALETTE["text_muted"],
             )
 
         report_file = self.problem_dir / "report.txt"
@@ -301,7 +413,7 @@ class ProblemWorkspace(ctk.CTkFrame):
         self.refresh_all()
 
     def _copy_prompt_md(self):
-        """Prompt user for testcase count, update prompt text, and copy to clipboard."""
+        """Prompt user for testcase count & targets, update prompt text, and copy to clipboard."""
         if not self.prompt_md_path.exists():
             ToastNotification.show(self.winfo_toplevel(), "PROMPT.md not found in project root!", "error")
             return
@@ -376,7 +488,7 @@ class ProblemWorkspace(ctk.CTkFrame):
     def _view_report(self):
         report_file = self.problem_dir / "report.txt"
         if not report_file.exists():
-            ToastNotification.show(self.winfo_toplevel(), "No report.txt found. Run generation with report.", "info")
+            ToastNotification.show(self.winfo_toplevel(), "No report.txt found. Run generation first.", "info")
             return
 
         CodeViewerDialog(
@@ -391,6 +503,11 @@ class ProblemWorkspace(ctk.CTkFrame):
             self.runner.cancel()
             self.log_panel.append_line("\n[CANCELLATION REQUESTED BY USER]\n")
             ToastNotification.show(self.winfo_toplevel(), "Cancelling execution...", "warning")
+        else:
+            self.stop_btn.pack_forget()
+            self.gen_btn.configure(state="normal")
+            self.dry_btn.configure(state="normal")
+            self.log_panel.set_status("IDLE", "neutral")
 
     def destroy(self):
         if self.runner.is_running:
@@ -402,7 +519,6 @@ class ProblemWorkspace(ctk.CTkFrame):
             ToastNotification.show(self.winfo_toplevel(), "A task is already running!", "warning")
             return
 
-        # Check required files
         sol = self.problem_dir / "solution.cpp"
         spec = self.problem_dir / "spec.py"
 
@@ -429,7 +545,7 @@ class ProblemWorkspace(ctk.CTkFrame):
         self.log_panel.set_status("RUNNING", "running")
         self.gen_btn.configure(state="disabled")
         self.dry_btn.configure(state="disabled")
-        self.stop_btn.pack(side="left", padx=6, after=self.dry_btn)
+        self.stop_btn.pack(side="left", padx=(0, 8), after=self.dry_btn)
 
         def _line(text: str):
             self.log_panel.append_line(text)
@@ -451,3 +567,16 @@ class ProblemWorkspace(ctk.CTkFrame):
                         duration_ms=4000,
                     )
             self.after(0, _apply)
+
+        self.runner.run(
+            contest_name=self.contest_name,
+            problem_filter=self.problem_name,
+            seed=seed,
+            timeout=timeout,
+            dry_run=dry_run,
+            no_solve=self.no_solve_var.get(),
+            report=True,
+            use_docker=cfg.get("use_docker", False),
+            line_callback=_line,
+            done_callback=_done,
+        )

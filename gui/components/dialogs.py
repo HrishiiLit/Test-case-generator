@@ -1,8 +1,18 @@
-"""Modal dialogs for inputs and confirmations."""
+"""Modal dialogs for inputs, confirmations, and prompt customization."""
 import re
 import customtkinter as ctk
 from typing import Optional, Callable
 
+from gui.theme import (
+    PALETTE,
+    RADIUS_CARD,
+    RADIUS_CONTROL,
+    font_body,
+    font_caption,
+    font_heading,
+    font_mono,
+    font_subheading,
+)
 from gui.utils.prompt import (
     DEFAULT_TESTCASE_COUNT,
     MIN_TESTCASE_COUNT,
@@ -32,9 +42,9 @@ class InputDialog(ctk.CTkToplevel):
         disallow_spaces: bool = True,
         on_submit: Optional[Callable[[str], None]] = None,
     ):
-        super().__init__(parent)
+        super().__init__(parent, fg_color=PALETTE["bg_surface"])
         self.title(title)
-        self.geometry("450x220")
+        self.geometry("460x225")
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
@@ -45,6 +55,13 @@ class InputDialog(ctk.CTkToplevel):
 
         self._build_ui(prompt, default_value, placeholder)
         self.center_window(parent)
+
+    def destroy(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        super().destroy()
 
     def center_window(self, parent):
         self.update_idletasks()
@@ -64,20 +81,25 @@ class InputDialog(ctk.CTkToplevel):
         title_lbl = ctk.CTkLabel(
             self,
             text=prompt,
-            font=ctk.CTkFont(size=14, weight="bold"),
+            font=font_heading(),
+            text_color=PALETTE["text_primary"],
             anchor="w",
         )
-        title_lbl.pack(padx=24, pady=(20, 10), fill="x")
+        title_lbl.pack(padx=24, pady=(22, 10), fill="x")
 
         self.entry = ctk.CTkEntry(
             self,
             placeholder_text=placeholder,
-            font=ctk.CTkFont(size=13),
+            font=font_body(),
             height=38,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["bg_elevated"],
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
         )
         if default_value:
             self.entry.insert(0, default_value)
-        self.entry.pack(padx=24, pady=5, fill="x")
+        self.entry.pack(padx=24, pady=4, fill="x")
         self.entry.focus_set()
         self.entry.bind("<Return>", lambda e: self._confirm())
         self.entry.bind("<Escape>", lambda e: self.destroy())
@@ -85,23 +107,27 @@ class InputDialog(ctk.CTkToplevel):
         self.error_lbl = ctk.CTkLabel(
             self,
             text="",
-            text_color="#E81123",
-            font=ctk.CTkFont(size=11),
+            text_color=PALETTE["danger_text"],
+            font=font_caption(),
             anchor="w",
         )
-        self.error_lbl.pack(padx=24, pady=(2, 10), fill="x")
+        self.error_lbl.pack(padx=24, pady=(4, 10), fill="x")
 
         btn_row = ctk.CTkFrame(self, fg_color="transparent")
-        btn_row.pack(padx=24, pady=(0, 16), fill="x")
+        btn_row.pack(padx=24, pady=(0, 18), fill="x")
 
         cancel_btn = ctk.CTkButton(
             btn_row,
             text="Cancel",
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            corner_radius=RADIUS_CONTROL,
             width=90,
-            height=32,
+            height=34,
+            cursor="hand2",
             command=self.destroy,
         )
         cancel_btn.pack(side="right", padx=(8, 0))
@@ -109,8 +135,14 @@ class InputDialog(ctk.CTkToplevel):
         ok_btn = ctk.CTkButton(
             btn_row,
             text="Create",
-            width=90,
-            height=32,
+            fg_color=PALETTE["primary"],
+            hover_color=PALETTE["primary_hover"],
+            text_color=PALETTE["on_accent"],
+            corner_radius=RADIUS_CONTROL,
+            font=font_subheading(),
+            width=96,
+            height=34,
+            cursor="hand2",
             command=self._confirm,
         )
         ok_btn.pack(side="right")
@@ -122,14 +154,12 @@ class InputDialog(ctk.CTkToplevel):
             return
 
         if self.disallow_spaces and " " in val:
-            # Auto convert spaces to underscores
             val = val.replace(" ", "_")
 
         if val.upper() in WINDOWS_RESERVED_NAMES:
             self.error_lbl.configure(text=f"'{val}' is a Windows reserved system name.")
             return
 
-        # Validate alphanumeric and underscore/dash
         if not re.match(r"^[A-Za-z0-9_\-]+$", val):
             self.error_lbl.configure(text="Only letters, numbers, hyphens and underscores allowed.")
             return
@@ -152,9 +182,9 @@ class ConfirmDialog(ctk.CTkToplevel):
         is_danger: bool = False,
         on_confirm: Optional[Callable[[], None]] = None,
     ):
-        super().__init__(parent)
+        super().__init__(parent, fg_color=PALETTE["bg_surface"])
         self.title(title)
-        self.geometry("420x180")
+        self.geometry("430x185")
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
@@ -164,36 +194,45 @@ class ConfirmDialog(ctk.CTkToplevel):
         msg_lbl = ctk.CTkLabel(
             self,
             text=message,
-            font=ctk.CTkFont(size=13),
+            font=font_body(),
+            text_color=PALETTE["text_primary"],
             wraplength=380,
             justify="left",
         )
-        msg_lbl.pack(padx=24, pady=(24, 20), fill="both", expand=True)
+        msg_lbl.pack(padx=24, pady=(24, 18), fill="both", expand=True)
 
         btn_row = ctk.CTkFrame(self, fg_color="transparent")
-        btn_row.pack(padx=24, pady=(0, 16), fill="x")
+        btn_row.pack(padx=24, pady=(0, 18), fill="x")
 
         cancel_btn = ctk.CTkButton(
             btn_row,
             text="Cancel",
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
-            width=85,
-            height=32,
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            corner_radius=RADIUS_CONTROL,
+            width=88,
+            height=34,
+            cursor="hand2",
             command=self.destroy,
         )
         cancel_btn.pack(side="right", padx=(8, 0))
 
-        btn_color = "#C42B1C" if is_danger else None
-        hover_color = "#8A180E" if is_danger else None
+        btn_color = PALETTE["danger"] if is_danger else PALETTE["primary"]
+        hover_color = PALETTE["danger_hover"] if is_danger else PALETTE["primary_hover"]
         ok_btn = ctk.CTkButton(
             btn_row,
             text=confirm_text,
             fg_color=btn_color,
             hover_color=hover_color,
-            width=85,
-            height=32,
+            text_color=PALETTE["on_accent"],
+            corner_radius=RADIUS_CONTROL,
+            font=font_subheading(),
+            width=96,
+            height=34,
+            cursor="hand2",
             command=self._do_confirm,
         )
         ok_btn.pack(side="right")
@@ -206,6 +245,13 @@ class ConfirmDialog(ctk.CTkToplevel):
         px, py = parent.winfo_x(), parent.winfo_y()
         w, h = self.winfo_width(), self.winfo_height()
         self.geometry(f"+{max(0, px + (pw - w) // 2)}+{max(0, py + (ph - h) // 2)}")
+
+    def destroy(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        super().destroy()
 
     def _do_confirm(self):
         try:
@@ -228,9 +274,9 @@ class CopyPromptDialog(ctk.CTkToplevel):
         default_count: int = DEFAULT_TESTCASE_COUNT,
         on_copy: Optional[Callable[[int, bool, bool], None]] = None,
     ):
-        super().__init__(parent)
+        super().__init__(parent, fg_color=PALETTE["bg_surface"])
         self.title("Copy PROMPT.md — Customize Options")
-        self.geometry("530x465")
+        self.geometry("540x485")
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
@@ -267,16 +313,17 @@ class CopyPromptDialog(ctk.CTkToplevel):
     def _build_ui(self, default_count: int):
         ctk.CTkLabel(
             self,
-            text="Select Number of Testcases to Generate",
-            font=ctk.CTkFont(size=16, weight="bold"),
+            text="Customize AI Generation Prompt",
+            font=font_heading(),
+            text_color=PALETTE["text_primary"],
             anchor="w",
         ).pack(padx=24, pady=(20, 4), fill="x")
 
         ctk.CTkLabel(
             self,
-            text="PROMPT.md will be updated with your chosen count before copying to clipboard.",
-            font=ctk.CTkFont(size=12),
-            text_color="gray",
+            text="Set your target testcase count and failure-mode constraints before copying PROMPT.md.",
+            font=font_body(),
+            text_color=PALETTE["text_secondary"],
             anchor="w",
         ).pack(padx=24, pady=(0, 14), fill="x")
 
@@ -287,7 +334,8 @@ class CopyPromptDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             selector_row,
             text="Testcases:",
-            font=ctk.CTkFont(size=13, weight="bold"),
+            font=font_subheading(),
+            text_color=PALETTE["text_primary"],
         ).pack(side="left", padx=(0, 12))
 
         minus_btn = ctk.CTkButton(
@@ -295,10 +343,14 @@ class CopyPromptDialog(ctk.CTkToplevel):
             text="−",
             width=36,
             height=36,
+            corner_radius=RADIUS_CONTROL,
             font=ctk.CTkFont(size=16, weight="bold"),
-            fg_color="transparent",
+            fg_color=PALETTE["bg_elevated"],
+            hover_color=PALETTE["btn_ghost_hover"],
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=lambda: self._step(-1),
         )
         minus_btn.pack(side="left", padx=(0, 6))
@@ -307,7 +359,11 @@ class CopyPromptDialog(ctk.CTkToplevel):
             selector_row,
             width=90,
             height=36,
-            font=ctk.CTkFont(size=15, weight="bold"),
+            corner_radius=RADIUS_CONTROL,
+            font=font_mono(15),
+            fg_color=PALETTE["bg_elevated"],
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
             justify="center",
         )
         self.count_entry.insert(0, str(default_count))
@@ -321,77 +377,94 @@ class CopyPromptDialog(ctk.CTkToplevel):
             text="+",
             width=36,
             height=36,
+            corner_radius=RADIUS_CONTROL,
             font=ctk.CTkFont(size=16, weight="bold"),
-            fg_color="transparent",
+            fg_color=PALETTE["bg_elevated"],
+            hover_color=PALETTE["btn_ghost_hover"],
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=lambda: self._step(1),
         )
         plus_btn.pack(side="left", padx=(6, 12))
 
         ctk.CTkLabel(
             selector_row,
-            text=f"(Default: {DEFAULT_TESTCASE_COUNT})",
-            font=ctk.CTkFont(size=11),
-            text_color="gray",
+            text=f"Default: {DEFAULT_TESTCASE_COUNT}",
+            font=font_caption(),
+            text_color=PALETTE["text_muted"],
         ).pack(side="left")
 
         # Quick Presets Row
         presets_row = ctk.CTkFrame(self, fg_color="transparent")
-        presets_row.pack(padx=24, pady=(0, 10), fill="x")
+        presets_row.pack(padx=24, pady=(0, 12), fill="x")
 
         ctk.CTkLabel(
             presets_row,
             text="Presets:",
-            font=ctk.CTkFont(size=11),
-            text_color="gray",
+            font=font_caption(),
+            text_color=PALETTE["text_secondary"],
         ).pack(side="left", padx=(0, 8))
 
         for val in self.PRESETS:
             btn = ctk.CTkButton(
                 presets_row,
                 text=str(val),
-                width=42,
-                height=26,
-                font=ctk.CTkFont(size=11, weight="bold"),
+                width=44,
+                height=28,
+                corner_radius=RADIUS_CONTROL,
+                font=font_caption(),
                 border_width=1,
+                cursor="hand2",
                 command=lambda v=val: self._set_count(v),
             )
             btn.pack(side="left", padx=3)
             self._preset_buttons[val] = btn
 
         # Stress / Failure Mode Targeting (TLE / MLE)
-        stress_box = ctk.CTkFrame(self, corner_radius=8, fg_color=("gray92", "gray16"))
-        stress_box.pack(padx=24, pady=(2, 8), fill="x")
+        stress_box = ctk.CTkFrame(
+            self,
+            corner_radius=RADIUS_CARD,
+            fg_color=PALETTE["bg_elevated"],
+            border_width=1,
+            border_color=PALETTE["border"],
+        )
+        stress_box.pack(padx=24, pady=(0, 8), fill="x")
 
         ctk.CTkLabel(
             stress_box,
-            text="Stress / Failure Mode Target (Optional):",
-            font=ctk.CTkFont(size=12, weight="bold"),
+            text="Stress / Failure Mode Target (Optional)",
+            font=font_subheading(),
+            text_color=PALETTE["text_primary"],
             anchor="w",
-        ).pack(padx=12, pady=(8, 4), fill="x")
+        ).pack(padx=14, pady=(10, 6), fill="x")
 
         checks_row = ctk.CTkFrame(stress_box, fg_color="transparent")
-        checks_row.pack(padx=12, pady=(0, 8), fill="x")
+        checks_row.pack(padx=14, pady=(0, 10), fill="x")
 
         self.tle_cb = ctk.CTkCheckBox(
             checks_row,
-            text="⏱ TLE (Time Limit Exceeded)",
+            text="TLE (Time Limit Exceeded)",
             variable=self.tle_var,
-            font=ctk.CTkFont(size=12),
+            font=font_body(),
+            text_color=PALETTE["text_primary"],
             checkbox_width=18,
             checkbox_height=18,
+            border_width=2,
             command=self._on_value_changed,
         )
-        self.tle_cb.pack(side="left", padx=(0, 18))
+        self.tle_cb.pack(side="left", padx=(0, 22))
 
         self.mle_cb = ctk.CTkCheckBox(
             checks_row,
-            text="🧠 MLE (Memory Limit Exceeded)",
+            text="MLE (Memory Limit Exceeded)",
             variable=self.mle_var,
-            font=ctk.CTkFont(size=12),
+            font=font_body(),
+            text_color=PALETTE["text_primary"],
             checkbox_width=18,
             checkbox_height=18,
+            border_width=2,
             command=self._on_value_changed,
         )
         self.mle_cb.pack(side="left")
@@ -400,56 +473,69 @@ class CopyPromptDialog(ctk.CTkToplevel):
         self.error_lbl = ctk.CTkLabel(
             self,
             text="",
-            text_color="#E81123",
-            font=ctk.CTkFont(size=11),
+            text_color=PALETTE["danger_text"],
+            font=font_caption(),
             anchor="w",
         )
         self.error_lbl.pack(padx=24, pady=(0, 4), fill="x")
 
         # Live Prompt Preview Card
-        preview_box = ctk.CTkFrame(self, corner_radius=8, fg_color=("gray90", "gray17"))
-        preview_box.pack(padx=24, pady=(0, 14), fill="both", expand=True)
+        preview_box = ctk.CTkFrame(
+            self,
+            corner_radius=RADIUS_CARD,
+            fg_color=PALETTE["bg_terminal"],
+            border_width=1,
+            border_color=PALETTE["border"],
+        )
+        preview_box.pack(padx=24, pady=(0, 16), fill="both", expand=True)
 
         ctk.CTkLabel(
             preview_box,
-            text="Prompt Updates Applied:",
-            font=ctk.CTkFont(size=11, weight="bold"),
-            text_color="gray",
+            text="PROMPT UPDATES APPLIED",
+            font=ctk.CTkFont(size=10, weight="bold"),
+            text_color=PALETTE["text_muted"],
             anchor="w",
-        ).pack(padx=12, pady=(8, 4), fill="x")
+        ).pack(padx=14, pady=(10, 4), fill="x")
 
         self.preview_lbl = ctk.CTkLabel(
             preview_box,
             text="",
-            font=ctk.CTkFont(family="Consolas", size=11),
+            font=font_mono(11),
             justify="left",
             anchor="nw",
         )
-        self.preview_lbl.pack(padx=12, pady=(0, 10), fill="both", expand=True)
+        self.preview_lbl.pack(padx=14, pady=(0, 12), fill="both", expand=True)
 
         # Action Buttons
         btn_row = ctk.CTkFrame(self, fg_color="transparent")
-        btn_row.pack(padx=24, pady=(0, 16), fill="x")
+        btn_row.pack(padx=24, pady=(0, 18), fill="x")
 
         cancel_btn = ctk.CTkButton(
             btn_row,
             text="Cancel",
             fg_color="transparent",
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            text_color=PALETTE["text_primary"],
+            corner_radius=RADIUS_CONTROL,
             width=90,
-            height=34,
+            height=36,
+            cursor="hand2",
             command=self.destroy,
         )
         cancel_btn.pack(side="right", padx=(8, 0))
 
         self.copy_btn = ctk.CTkButton(
             btn_row,
-            text=f"📋 Copy Prompt ({default_count} testcases)",
-            height=34,
-            fg_color="#0078D4",
-            hover_color="#005A9E",
-            font=ctk.CTkFont(size=12, weight="bold"),
+            text=f"Copy Prompt ({default_count} testcases)",
+            height=36,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["primary"],
+            hover_color=PALETTE["primary_hover"],
+            text_color=PALETTE["on_accent"],
+            font=font_subheading(),
+            cursor="hand2",
             command=self._confirm,
         )
         self.copy_btn.pack(side="right")
@@ -478,10 +564,10 @@ class CopyPromptDialog(ctk.CTkToplevel):
             unit = "testcase" if count == 1 else "testcases"
 
             self.error_lbl.configure(text="")
-            btn_suffix = f" • {mode_summary}" if mode_summary else ""
+            btn_suffix = f" · {mode_summary}" if mode_summary else ""
             self.copy_btn.configure(
                 state="normal",
-                text=f"📋 Copy Prompt ({count} {unit}{btn_suffix})",
+                text=f"Copy Prompt ({count} {unit}{btn_suffix})",
             )
 
             preview_lines = [
@@ -496,27 +582,33 @@ class CopyPromptDialog(ctk.CTkToplevel):
 
             self.preview_lbl.configure(
                 text="\n".join(preview_lines),
-                text_color=("gray15", "gray85"),
+                text_color=PALETTE["text_primary"],
             )
             self._highlight_preset(count)
         except ValueError as err:
             self.error_lbl.configure(text=str(err))
-            self.copy_btn.configure(state="disabled", text="📋 Copy Prompt")
+            self.copy_btn.configure(state="disabled", text="Copy Prompt")
             self.preview_lbl.configure(
                 text="Enter a valid testcase count to preview prompt changes.",
-                text_color="gray",
+                text_color=PALETTE["text_muted"],
             )
             self._highlight_preset(None)
 
     def _highlight_preset(self, active_value: Optional[int]):
         for val, btn in self._preset_buttons.items():
             if val == active_value:
-                btn.configure(fg_color="#0078D4", text_color="white", border_color="#0078D4")
+                btn.configure(
+                    fg_color=PALETTE["primary"],
+                    hover_color=PALETTE["primary_hover"],
+                    text_color=PALETTE["on_accent"],
+                    border_color=PALETTE["primary"],
+                )
             else:
                 btn.configure(
                     fg_color="transparent",
-                    text_color=("gray10", "gray90"),
-                    border_color=("gray65", "gray40"),
+                    hover_color=PALETTE["btn_ghost_hover"],
+                    text_color=PALETTE["text_primary"],
+                    border_color=PALETTE["border"],
                 )
 
     def _confirm(self):

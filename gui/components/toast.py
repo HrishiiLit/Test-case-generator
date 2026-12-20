@@ -1,6 +1,8 @@
 """Floating toast notification widget for CustomTkinter."""
 import customtkinter as ctk
 
+from gui.theme import PALETTE, RADIUS_CONTROL, font_body
+
 
 class ToastNotification:
     """Shows a non-blocking toast message overlay on a parent window."""
@@ -30,27 +32,19 @@ class ToastNotification:
                 pass
             cls._active_toast = None
 
-            colors = {
-                "success": ("#107C41", "#1E4620"),
-                "info": ("#0078D4", "#103C60"),
-                "warning": ("#D83B01", "#5C2B10"),
-                "error": ("#C42B1C", "#501B15"),
+            styles = {
+                "success": (PALETTE["success"], PALETTE["success_border"], "✓"),
+                "info": (PALETTE["primary"], PALETTE["border_active"], "i"),
+                "warning": (PALETTE["warning"], PALETTE["warning"], "!"),
+                "error": (PALETTE["danger"], PALETTE["danger_border"], "✕"),
             }
-            bg_color, border_color = colors.get(kind, colors["info"])
-
-            icons = {
-                "success": "✓",
-                "info": "ℹ",
-                "warning": "⚠",
-                "error": "✕",
-            }
-            icon = icons.get(kind, "ℹ")
+            bg_color, border_color, icon = styles.get(kind, styles["info"])
 
             try:
                 toast = ctk.CTkFrame(
                     parent,
                     fg_color=bg_color,
-                    corner_radius=8,
+                    corner_radius=RADIUS_CONTROL,
                     border_width=1,
                     border_color=border_color,
                 )
@@ -58,14 +52,14 @@ class ToastNotification:
 
                 label = ctk.CTkLabel(
                     toast,
-                    text=f"  {icon}  {message}  ",
-                    font=ctk.CTkFont(size=13, weight="bold"),
-                    text_color="#FFFFFF",
+                    text=f"  {icon}   {message}  ",
+                    font=font_body(),
+                    text_color=PALETTE["on_accent"],
                 )
-                label.pack(padx=16, pady=8)
+                label.pack(padx=16, pady=9)
 
                 # Place toast at bottom center of parent
-                toast.place(relx=0.5, rely=0.92, anchor="center")
+                toast.place(relx=0.5, rely=0.93, anchor="center")
 
                 def _fade_out():
                     try:

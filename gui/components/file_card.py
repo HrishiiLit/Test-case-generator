@@ -13,6 +13,18 @@ from typing import Optional, Callable
 from gui.components.toast import ToastNotification
 from gui.components.dialogs import ConfirmDialog
 from gui.components.code_viewer import CodeViewerDialog
+from gui.theme import (
+    PALETTE,
+    RADIUS_BADGE,
+    RADIUS_CARD,
+    RADIUS_CONTROL,
+    font_badge,
+    font_body,
+    font_caption,
+    font_heading,
+    font_mono,
+    make_badge_colors,
+)
 
 
 class FileCard(ctk.CTkFrame):
@@ -28,7 +40,14 @@ class FileCard(ctk.CTkFrame):
         on_file_changed: Optional[Callable[[], None]] = None,
         **kwargs,
     ):
-        super().__init__(parent, corner_radius=10, border_width=1, border_color=("gray80", "gray30"), **kwargs)
+        super().__init__(
+            parent,
+            corner_radius=RADIUS_CARD,
+            fg_color=PALETTE["bg_card"],
+            border_width=1,
+            border_color=PALETTE["border"],
+            **kwargs,
+        )
         self.filename = filename
         self.problem_dir = Path(problem_dir)
         self.is_required = is_required
@@ -45,35 +64,43 @@ class FileCard(ctk.CTkFrame):
     def _build_ui(self):
         self.grid_columnconfigure(0, weight=1)
 
-        # Header: File Name + Required/Optional Tag
+        # Header: Language Tag + Filename + Required/Optional Tag
         hdr = ctk.CTkFrame(self, fg_color="transparent")
-        hdr.pack(fill="x", padx=14, pady=(12, 4))
+        hdr.pack(fill="x", padx=16, pady=(14, 4))
 
-        file_icon = "📄"
-        if self.filename.endswith(".cpp"):
-            file_icon = "⚡"
-        elif self.filename.endswith(".py"):
-            file_icon = "🐍"
+        lang_label = "C++" if self.filename.endswith(".cpp") else "PY"
+        lang_col, lang_bg = make_badge_colors("info" if self.filename.endswith(".cpp") else "warning")
+        lang_pill = ctk.CTkLabel(
+            hdr,
+            text=lang_label,
+            font=font_badge(),
+            text_color=lang_col,
+            fg_color=lang_bg,
+            corner_radius=4,
+            padx=6,
+            pady=2,
+        )
+        lang_pill.pack(side="left", padx=(0, 8))
 
         title_lbl = ctk.CTkLabel(
             hdr,
-            text=f"{file_icon} {self.filename}",
-            font=ctk.CTkFont(size=15, weight="bold"),
+            text=self.filename,
+            font=font_heading(),
+            text_color=PALETTE["text_primary"],
         )
         title_lbl.pack(side="left")
 
         tag_text = "REQUIRED" if self.is_required else "OPTIONAL"
-        tag_fg = ("#D0E4FF", "#133C64") if self.is_required else ("gray85", "gray25")
-        tag_col = ("#005FB8", "#5EA0F8") if self.is_required else "gray"
+        tag_col, tag_fg = make_badge_colors("info" if self.is_required else "neutral")
 
         tag = ctk.CTkLabel(
             hdr,
             text=tag_text,
-            font=ctk.CTkFont(size=10, weight="bold"),
+            font=font_badge(),
             text_color=tag_col,
             fg_color=tag_fg,
-            corner_radius=4,
-            padx=6,
+            corner_radius=RADIUS_BADGE,
+            padx=7,
             pady=2,
         )
         tag.pack(side="right")
@@ -83,99 +110,127 @@ class FileCard(ctk.CTkFrame):
             desc_lbl = ctk.CTkLabel(
                 self,
                 text=self.description,
-                font=ctk.CTkFont(size=11),
-                text_color="gray",
+                font=font_caption(),
+                text_color=PALETTE["text_secondary"],
                 anchor="w",
+                justify="left",
+                wraplength=290,
             )
-            desc_lbl.pack(fill="x", padx=14, pady=(0, 6))
+            desc_lbl.pack(fill="x", padx=16, pady=(2, 8))
 
         # Status row
-        self.status_frame = ctk.CTkFrame(self, fg_color=("gray90", "gray18"), corner_radius=6)
-        self.status_frame.pack(fill="x", padx=14, pady=6)
+        self.status_frame = ctk.CTkFrame(
+            self,
+            fg_color=PALETTE["bg_elevated"],
+            border_width=1,
+            border_color=PALETTE["border_subtle"],
+            corner_radius=RADIUS_CONTROL,
+        )
+        self.status_frame.pack(fill="x", padx=16, pady=4)
 
         self.status_icon_lbl = ctk.CTkLabel(
             self.status_frame,
             text="●",
-            font=ctk.CTkFont(size=12),
+            font=font_body(),
         )
-        self.status_icon_lbl.pack(side="left", padx=(10, 4), pady=6)
+        self.status_icon_lbl.pack(side="left", padx=(10, 4), pady=7)
 
         self.status_text_lbl = ctk.CTkLabel(
             self.status_frame,
             text="Checking...",
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=12, weight="bold"),
         )
-        self.status_text_lbl.pack(side="left", padx=4, pady=6)
+        self.status_text_lbl.pack(side="left", padx=2, pady=7)
 
         self.info_lbl = ctk.CTkLabel(
             self.status_frame,
             text="",
-            font=ctk.CTkFont(size=11),
-            text_color="gray",
+            font=font_mono(11),
+            text_color=PALETTE["text_secondary"],
         )
-        self.info_lbl.pack(side="right", padx=(4, 10), pady=6)
+        self.info_lbl.pack(side="right", padx=(4, 10), pady=7)
 
-        # Primary Paste Button
+        # Primary Paste Button (Blue workflow action so Emerald stays reserved for Generate)
         self.paste_btn = ctk.CTkButton(
             self,
-            text=f"📋 Paste from Clipboard",
+            text="Paste from Clipboard",
             font=ctk.CTkFont(size=13, weight="bold"),
             height=36,
-            fg_color="#107C41",
-            hover_color="#0B5A2F",
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["primary"],
+            hover_color=PALETTE["primary_hover"],
+            text_color=PALETTE["on_accent"],
+            cursor="hand2",
             command=self._paste_from_clipboard,
         )
-        self.paste_btn.pack(fill="x", padx=14, pady=(8, 4))
+        self.paste_btn.pack(fill="x", padx=16, pady=(10, 6))
 
         # Secondary Actions Row
         actions = ctk.CTkFrame(self, fg_color="transparent")
-        actions.pack(fill="x", padx=14, pady=(4, 12))
+        actions.pack(fill="x", padx=16, pady=(2, 14))
 
         self.view_btn = ctk.CTkButton(
             actions,
-            text="👁 View/Edit",
-            font=ctk.CTkFont(size=11),
+            text="Edit",
+            font=font_caption(),
             height=28,
-            width=80,
+            width=66,
+            corner_radius=RADIUS_CONTROL,
+            fg_color=PALETTE["bg_elevated"],
+            hover_color=PALETTE["btn_ghost_hover"],
+            border_width=1,
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self._view_or_edit,
         )
         self.view_btn.pack(side="left", padx=(0, 4), expand=True, fill="x")
 
         self.import_btn = ctk.CTkButton(
             actions,
-            text="📂 Import...",
-            font=ctk.CTkFont(size=11),
+            text="Import...",
+            font=font_caption(),
             height=28,
-            width=75,
+            width=72,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
+            hover_color=PALETTE["btn_ghost_hover"],
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self._import_from_file,
         )
         self.import_btn.pack(side="left", padx=4, expand=True, fill="x")
 
         self.open_ext_btn = ctk.CTkButton(
             actions,
-            text="🚀 Editor",
-            font=ctk.CTkFont(size=11),
+            text="Open IDE",
+            font=font_caption(),
             height=28,
-            width=65,
+            width=72,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
+            hover_color=PALETTE["btn_ghost_hover"],
             border_width=1,
-            text_color=("gray10", "gray90"),
+            border_color=PALETTE["border"],
+            text_color=PALETTE["text_primary"],
+            cursor="hand2",
             command=self._open_in_external_editor,
         )
         self.open_ext_btn.pack(side="left", padx=4, expand=True, fill="x")
 
         self.clear_btn = ctk.CTkButton(
             actions,
-            text="🗑",
-            font=ctk.CTkFont(size=12),
+            text="✕",
+            font=font_body(),
             height=28,
-            width=32,
+            width=30,
+            corner_radius=RADIUS_CONTROL,
             fg_color="transparent",
-            hover_color=("#FCD9D7", "#4D1B17"),
-            text_color="#C42B1C",
+            hover_color=PALETTE["danger_soft"],
+            text_color=PALETTE["danger_text"],
+            cursor="hand2",
             command=self._clear_file,
         )
         self.clear_btn.pack(side="left", padx=(4, 0))
@@ -196,20 +251,22 @@ class FileCard(ctk.CTkFrame):
             else:
                 size_str = f"{size_bytes / 1024:.1f} KB"
 
-            self.status_icon_lbl.configure(text="✓", text_color="#107C41")
-            self.status_text_lbl.configure(text="Present", text_color="#107C41")
-            self.info_lbl.configure(text=f"{lines} lines • {size_str}")
+            self.configure(border_color=PALETTE["success_border"])
+            self.status_icon_lbl.configure(text="✓", text_color=PALETTE["success_text"])
+            self.status_text_lbl.configure(text="Ready", text_color=PALETTE["success_text"])
+            self.info_lbl.configure(text=f"{lines} lines · {size_str}")
 
             self.view_btn.configure(state="normal")
             self.clear_btn.configure(state="normal")
             self.open_ext_btn.configure(state="normal")
         else:
+            self.configure(border_color=PALETTE["border"])
             if self.is_required:
-                self.status_icon_lbl.configure(text="✕", text_color="#C42B1C")
-                self.status_text_lbl.configure(text="Missing", text_color="#C42B1C")
+                self.status_icon_lbl.configure(text="✕", text_color=PALETTE["danger_text"])
+                self.status_text_lbl.configure(text="Missing", text_color=PALETTE["danger_text"])
             else:
-                self.status_icon_lbl.configure(text="○", text_color="gray")
-                self.status_text_lbl.configure(text="Not Created", text_color="gray")
+                self.status_icon_lbl.configure(text="○", text_color=PALETTE["text_muted"])
+                self.status_text_lbl.configure(text="Not Created", text_color=PALETTE["text_secondary"])
             self.info_lbl.configure(text="No file yet")
 
             self.view_btn.configure(state="normal")  # allows opening empty to write
@@ -252,7 +309,7 @@ class FileCard(ctk.CTkFrame):
             line_count = len(cleaned.splitlines())
             ToastNotification.show(
                 self.winfo_toplevel(),
-                f"Pasted into {self.filename} ({line_count} lines) ✓",
+                f"Pasted into {self.filename} ({line_count} lines)",
                 "success",
             )
             if self.on_file_changed:
@@ -274,7 +331,7 @@ class FileCard(ctk.CTkFrame):
                 self.refresh()
                 ToastNotification.show(
                     self.winfo_toplevel(),
-                    f"Imported {Path(chosen).name} into {self.filename} ✓",
+                    f"Imported {Path(chosen).name} into {self.filename}",
                     "success",
                 )
                 if self.on_file_changed:
@@ -298,6 +355,7 @@ class FileCard(ctk.CTkFrame):
 
     def _open_in_external_editor(self):
         if not self.file_path.exists():
+            self.file_path.parent.mkdir(parents=True, exist_ok=True)
             self.file_path.touch()
         try:
             if sys.platform == "win32":

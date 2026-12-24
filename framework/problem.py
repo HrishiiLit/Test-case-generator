@@ -182,25 +182,25 @@ class Problem:
         self._custom_cases.append(fn)
         return self
 
-    def add_sample(self, *args):
+    def add_sample(self, first, output_text=None):
         """Add a sample test case.
 
-        Two usage patterns:
+        Three usage patterns:
         * ``add_sample(fn)`` where *fn* is a callable receiving ``rng`` and returning a dict of variable values.
-        * ``add_sample(input_text, output_text)`` where the raw strings are written verbatim as a sample.
+        * ``add_sample(input_text)`` (or ``output_text=None``) where only the literal input is given and the generator computes expected output by running ``solution.cpp``.
+        * ``add_sample(input_text, output_text)`` where both strings are provided (e.g. an official problem-statement example) and verified against ``solution.cpp``.
 
         Literal samples are stored for later processing and take precedence over generated
-        samples. The framework will verify the sample against the solution executable.
+        samples.
         """
-        if len(args) == 1 and callable(args[0]):
-            # Callable case – retain existing behavior.
-            fn = args[0]
-            self._sample_cases_fns.append(fn)
-        elif len(args) == 2 and all(isinstance(a, str) for a in args):
-            # Literal sample (input, output).
-            self._literal_samples.append((args[0], args[1]))
+        if callable(first) and output_text is None:
+            self._sample_cases_fns.append(first)
+        elif isinstance(first, str) and (output_text is None or isinstance(output_text, str)):
+            self._literal_samples.append((first, output_text))
         else:
-            raise ValueError("add_sample expects either a callable or two string arguments")
+            raise ValueError(
+                "add_sample expects a callable, a literal input string, or (input_text, output_text)"
+            )
         return self
 
     @staticmethod

@@ -45,12 +45,14 @@ int main() { return 1; }
 '''
 
 
-def build_problem(tmp, spec_text, with_solution=False):
+def build_problem(tmp, spec_text, with_solution=False, solution_text=CRASHING_SOLUTION, checker_text=None):
     prob = Path(tmp) / "P1"
     prob.mkdir()
     (prob / "spec.py").write_text(spec_text, encoding="utf-8")
     if with_solution:
-        (prob / "solution.cpp").write_text(CRASHING_SOLUTION, encoding="utf-8")
+        (prob / "solution.cpp").write_text(solution_text, encoding="utf-8")
+    if checker_text is not None:
+        (prob / "checker.py").write_text(checker_text, encoding="utf-8")
     return prob
 
 
@@ -124,6 +126,189 @@ class SampleGenerationTest(unittest.TestCase):
             outputs = list((prob / "testcases").glob("*.txt"))
             empty = [f.name for f in outputs if f.stat().st_size == 0]
             self.assertEqual(empty, [], f"empty files written: {empty}")
+
+    def test_literal_sample_mismatch_fails_fast(self):
+        """A hallucinated literal sample output that disagrees with solution.cpp must fail."""
+        echo_solution = '''\
+#include <iostream>
+using namespace std;
+int main() {
+    int a, b;
+    cin >> a >> b;
+    cout << (a + b) << "\\n";
+    return 0;
+}
+'''
+        bad_literal_spec = '''\
+from framework import *
+spec = Problem(name="Add", testcases=2)
+A = Integer(name="A", min_value=1, max_value=10)
+B = Integer(name="B", min_value=1, max_value=10)
+spec.input(Line(A, B))
+spec.add_testcases(random_case())
+spec.add_sample("2 3", "999")
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            prob = build_problem(tmp, bad_literal_spec, with_solution=True, solution_text=echo_solution)
+            with self.assertRaises(RuntimeError) as ctx:
+                generate_tests.process_problem(
+                    prob, seed=12345, timeout=5, no_solve=False, keep=False
+                )
+            msg = str(ctx.exception)
+            self.assertIn("mismatch", msg.lower())
+            self.assertIn("999", msg)
+            self.assertIn("5", msg)
+            self.assertFalse((prob / "testcases" / "sample_output1.txt").exists())
+            self.assertFalse((prob / "P1.zip").exists())
+
+    def test_literal_sample_matching_passes(self):
+        """Matching literal sample output (modulo trailing whitespace) succeeds."""
+        echo_solution = '''\
+#include <iostream>
+using namespace std;
+int main() {
+    int a, b;
+    cin >> a >> b;
+    cout << (a + b) << "\\n";
+    return 0;
+}
+'''
+        good_literal_spec = '''\
+from framework import *
+spec = Problem(name="Add", testcases=2)
+A = Integer(name="A", min_value=1, max_value=10)
+B = Integer(name="B", min_value=1, max_value=10)
+spec.input(Line(A, B))
+spec.add_testcases(random_case())
+spec.add_sample("2 3", "5  ")
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            prob = build_problem(tmp, good_literal_spec, with_solution=True, solution_text=echo_solution)
+            summary = generate_tests.process_problem(
+                prob, seed=12345, timeout=5, no_solve=False, keep=False
+            )
+            self.assertEqual(summary["samples"], 3)
+            self.assertEqual((prob / "testcases" / "sample_output1.txt").read_text().strip(), "5")
+            self.assertTrue((prob / "P1.zip").exists())
+
+    def test_literal_sample_custom_checker_accepts_alternate_valid_output(self):
+        """When checker.py accepts solution.cpp output for a multi-answer problem, it passes."""
+        sol_code = '''\
+#include <iostream>
+using namespace std;
+int main() {
+    int n;
+    cin >> n;
+    cout << "2 1\\n";
+    return 0;
+}
+'''
+        spec_code = '''\
+from framework import *
+spec = Problem(name="Perm", testcases=1)
+N = Integer(name="N", min_value=2, max_value=5)
+spec.input(N)
+spec.add_testcases(minimum())
+spec.add_sample("2", "1 2")
+'''
+        checker_code = '''\
+def run_custom_checker(t_obj, r_obj):
+    with open(t_obj.testcase_output_path) as f:
+        tokens = sorted(f.read().split())
+    r_obj.result = (tokens == ["1", "2"])
+    r_obj.score = 1.0 if r_obj.result else 0.0
+    r_obj.message = "OK" if r_obj.result else "Bad perm"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            prob = build_problem(
+                tmp, spec_code, with_solution=True, solution_text=sol_code, checker_text=checker_code
+            )
+            summary = generate_tests.process_problem(
+                prob, seed=12345, timeout=5, no_solve=False, keep=False
+            )
+            self.assertEqual(summary["samples"], 3)
+            self.assertEqual((prob / "testcases" / "sample_output1.txt").read_text().strip(), "2 1")
+
+    def test_literal_sample_custom_checker_rejection_fails(self):
+        """When checker.py rejects solution.cpp output vs sample output, generation fails."""
+        sol_code = '''\
+#include <iostream>
+using namespace std;
+int main() {
+    int n;
+    cin >> n;
+    cout << "9 9\\n";
+    return 0;
+}
+'''
+        spec_code = '''\
+from framework import *
+spec = Problem(name="Perm", testcases=1)
+N = Integer(name="N", min_value=2, max_value=5)
+spec.input(N)
+spec.add_testcases(minimum())
+spec.add_sample("2", "1 2")
+'''
+        checker_code = '''\
+def run_custom_checker(t_obj, r_obj):
+    r_obj.result = False
+    r_obj.score = 0.0
+    r_obj.message = "Invalid permutation"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            prob = build_problem(
+                tmp, spec_code, with_solution=True, solution_text=sol_code, checker_text=checker_code
+            )
+            with self.assertRaises(RuntimeError) as ctx:
+                generate_tests.process_problem(
+                    prob, seed=12345, timeout=5, no_solve=False, keep=False
+                )
+            msg = str(ctx.exception)
+            self.assertIn("Invalid permutation", msg)
+            self.assertIn("mismatch", msg.lower())
+
+    def test_input_only_literal_samples_auto_solved_by_solution(self):
+        """Input-only spec.add_sample(sample_in) computes output via solution.cpp."""
+        echo_solution = '''\
+#include <iostream>
+using namespace std;
+int main() {
+    int a, b;
+    cin >> a >> b;
+    cout << (a + b) << "\\n";
+    return 0;
+}
+'''
+        mixed_samples_spec = '''\
+from framework import *
+spec = Problem(name="Add", testcases=2)
+A = Integer(name="A", min_value=1, max_value=10)
+B = Integer(name="B", min_value=1, max_value=10)
+spec.input(Line(A, B))
+spec.add_testcases(random_case())
+spec.add_sample("2 3", "5")
+spec.add_sample("7 8")
+spec.add_sample("1 9", output_text=None)
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            prob = build_problem(tmp, mixed_samples_spec, with_solution=True, solution_text=echo_solution)
+            summary = generate_tests.process_problem(
+                prob, seed=12345, timeout=5, no_solve=False, keep=False
+            )
+            self.assertEqual(summary["samples"], 3)
+            tc_dir = prob / "testcases"
+            self.assertEqual((tc_dir / "sample_output1.txt").read_text().strip(), "5")
+            self.assertEqual((tc_dir / "sample_output2.txt").read_text().strip(), "15")
+            self.assertEqual((tc_dir / "sample_output3.txt").read_text().strip(), "10")
+            self.assertTrue((prob / "P1.zip").exists())
+
+    def test_add_sample_invalid_arguments_raise(self):
+        """Invalid arguments to Problem.add_sample raise ValueError."""
+        spec = Problem(name="InvalidSample", testcases=1)
+        with self.assertRaises(ValueError):
+            spec.add_sample(123)
+        with self.assertRaises(ValueError):
+            spec.add_sample(lambda rng: {}, "unexpected")
 
 
 if __name__ == "__main__":

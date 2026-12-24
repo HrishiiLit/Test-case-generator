@@ -149,21 +149,22 @@ def my_special_case(rng):
 spec.add_custom_case(my_special_case)
 
 # Literal sample test cases (MANDATORY: provide at least 3)
+# Pass expected output ONLY for official example(s) copied from the problem statement.
+# For hand-crafted Sample 2 & 3, pass input ONLY so the generator computes output via solution.cpp!
 spec.add_sample(sample_input_1, sample_output_1)
-spec.add_sample(sample_input_2, sample_output_2)
-spec.add_sample(sample_input_3, sample_output_3)
+spec.add_sample(sample_input_2)
+spec.add_sample(sample_input_3)
 ```
 
 ### Literal Samples (`spec.add_sample`)
 
-**You MUST provide at least 3 literal samples in `spec.py` using `spec.add_sample(sample_in, sample_out)`.**
+**You MUST provide at least 3 literal samples in `spec.py` using `spec.add_sample(...)`.**
 
 If you do not define literal samples, the framework will automatically generate fallback sample cases using raw scalar bounds (e.g. `min_value` for each variable). For problems with inter-variable dependencies (such as $a \ne b$, $a, b \le n$, $n$ is even, $u \ne v$, graph connectivity, tree properties), raw scalar combinations will produce **illegal sample inputs** (e.g. $a = b$ or $n$ is odd) that get packaged into the problem's ZIP archive (`input00.txt`, `input01.txt`, etc.), breaking all contestant submissions!
 
 Guidelines for literal samples:
-1. **Sample 1**: The exact official example case from the problem statement / screenshot.
-2. **Sample 2 & 3**: Small, valid, hand-crafted edge cases (e.g., minimum valid $n$, boundary values that satisfy all constraints).
-3. The expected output should match what `solution.cpp` outputs for that input.
+1. **Sample 1 (Official Example — input + output)**: Copy the exact official example input **and** expected output from the problem statement / screenshot (`spec.add_sample(sample_input_1, sample_output_1)`). The generator runs `solution.cpp` against this input and aborts if outputs mismatch, catching a buggy solution immediately. (If the problem statement provides 2+ official examples with given outputs, include their given outputs too.)
+2. **Sample 2 & 3 (Hand-crafted Edge Cases — INPUT ONLY)**: Construct small, valid edge cases satisfying all constraints and pass **only the input string** (`spec.add_sample(sample_input_2)`). **Do NOT manually compute or guess outputs** for hand-crafted samples — the framework automatically runs `solution.cpp` to fill in the exact outputs, eliminating human/AI calculation errors.
 
 ## Step 3: Write checker.py
 
@@ -635,15 +636,17 @@ If the solution uses only O(n) or O(n log n) algorithms with efficient data stru
 
 ### Sample Test Cases (REQUIRED)
 
-After the spec.py code block, provide 2-3 sample test cases.
+Provide at least 3 samples in `spec.py` using `spec.add_sample(...)`:
+- Pass `spec.add_sample(sample_in, sample_out)` **ONLY** for official examples given in the problem statement / screenshot (the generator verifies `solution.cpp` against `sample_out`).
+- Pass **input-only** `spec.add_sample(sample_in)` for extra hand-crafted samples (the generator computes their exact outputs automatically by running `solution.cpp`). Never guess outputs for hand-crafted samples.
 
-Format:
+If you also list sample test cases after the code blocks, follow this format (outputs are optional for hand-crafted extra cases):
 ```
 Sample Test Case N:
 Input:
 <exact input text>
 
-Output:
+Output (only if taken from official statement):
 <exact output text>
 ```
 
@@ -688,8 +691,10 @@ For each custom case, confirm:
 - [ ] Variable-length strings/arrays: If string length or array size has an upper bound without
       a count variable (e.g. 'length does not exceed 1000'), confirm you used
       `min_length=..., max_length=...` (or `min_size=..., max_size=...`), **NOT** `length=1000`.
-- [ ] `spec.py` includes at least 3 `spec.add_sample(sample_in, sample_out)` calls
-      so the framework does not auto-generate illegal fallback samples from raw scalar bounds.
+- [ ] `spec.py` includes at least 3 `spec.add_sample(...)` calls
+      so the framework does not auto-generate illegal fallback samples from raw scalar bounds:
+      pass `(sample_in, sample_out)` **ONLY** for official examples from the problem statement,
+      and input-only `spec.add_sample(sample_in)` for extra hand-crafted samples (never guess outputs).
 - [ ] `checker.py` contains **ZERO f-strings (`f"..."`)** — uses `str.format(...)` or `%`
       so it never crashes with `SyntaxError` on HackerRank's Python 2.7 runner.
 - [ ] `checker.py` uses `float(...)` for division when setting `r_obj.score`.

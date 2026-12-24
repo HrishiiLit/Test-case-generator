@@ -5,7 +5,9 @@ import logging
 import random
 import shutil
 import sys
+import tempfile
 import textwrap
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -233,21 +235,72 @@ def normalize_input(text):
     return text
 
 
-def write_testcase(spec, values, tc_dir, prefix, idx, exe_path, timeout, no_solve):
+def _strip_trailing_line_ws(text):
+    """Strip trailing horizontal whitespace on each line for sample comparison."""
+    return "\n".join(line.rstrip() for line in text.rstrip("\n").splitlines())
+
+
+def _preview_output(text, max_len=120):
+    """Format multi-line output into a concise single-line preview for errors."""
+    collapsed = " | ".join(line for line in text.strip().splitlines())
+    if len(collapsed) > max_len:
+        return collapsed[: max_len - 3] + "..."
+    return collapsed or "<empty>"
+
+
+def _verify_with_checker(checker_path, idx, input_file, actual_text, expected_text):
+    """Run custom checker.py against (actual_text, expected_text) on a sample."""
+    spec = importlib.util.spec_from_file_location("checker_sample_verify", str(checker_path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        out_path = tmp / "actual.txt"
+        exp_path = tmp / "expected.txt"
+        err_path = tmp / "error.txt"
+        out_path.write_text(actual_text, encoding="utf-8", newline="\n")
+        exp_path.write_text(expected_text, encoding="utf-8", newline="\n")
+        err_path.write_text("", encoding="utf-8")
+
+        t_obj = types.SimpleNamespace(
+            testcase_id=idx,
+            testcase_input_path=str(input_file),
+            testcase_output_path=str(out_path),
+            testcase_expected_output_path=str(exp_path),
+            testcase_error_path=str(err_path),
+            submission_code_path="",
+            submission_language="cpp",
+            testcase_result=(actual_text == expected_text),
+            testcase_signal=0,
+            testcase_time=0.0,
+            testcase_memory=0,
+        )
+        r_obj = types.SimpleNamespace(result=False, score=0.0, message="")
+        mod.run_custom_checker(t_obj, r_obj)
+        return bool(getattr(r_obj, "result", False)), str(getattr(r_obj, "message", ""))
+
+
+def write_testcase(spec, values, tc_dir, prefix, idx, exe_path, timeout, no_solve, checker_path=None):
     """Write input and optionally output for a single testcase.
 
     Handles three kinds of *values*:
     * Normal generated case dict – rendered via ``spec.render_testcase``.
     * Literal sample dict with ``"__literal_input__"`` and ``"__literal_output__"`` keys.
     * Sample dict produced by ``Problem.generate_sample_testcases``.
+
+    For literal samples with ``solution.cpp`` available, the oracle solution is
+    always executed and verified against the hardcoded sample output so
+    hallucinated/stale sample outputs in ``spec.py`` fail fast instead of
+    entering the generated ZIP.
     """
-    # Literal sample handling
-    if "__literal_input__" in values:
+    is_literal = "__literal_input__" in values
+    if is_literal:
         input_text = normalize_input(values["__literal_input__"])
-        output_text = values.get("__literal_output__")
+        expected_literal = values.get("__literal_output__")
     else:
         input_text = normalize_input(spec.render_testcase(values))
-        output_text = None
+        expected_literal = None
 
     # Main cases are "input1.txt"; samples are "sample_input1.txt".
     stem = f"{prefix}_" if prefix else ""
@@ -258,17 +311,35 @@ def write_testcase(spec, values, tc_dir, prefix, idx, exe_path, timeout, no_solv
     if no_solve or exe_path is None:
         return
 
-    if output_text is None:
-        # Normal case – run solution to obtain output.
-        try:
-            stdout = run_cpp(exe_path, input_file, timeout=timeout)
-            output_text = normalize_output(stdout)
-        except Exception as e:
-            label = "Sample testcase" if prefix == "sample" else "Testcase"
-            raise RuntimeError(f"{label} {idx} solution failed: {e}") from e
-    else:
-        # Literal sample – output already provided.
-        pass
+    # Always run solution.cpp (even on literal samples) to validate oracle output
+    try:
+        stdout = run_cpp(exe_path, input_file, timeout=timeout)
+        output_text = normalize_output(stdout)
+    except Exception as e:
+        label = "Sample testcase" if prefix == "sample" else "Testcase"
+        raise RuntimeError(f"{label} {idx} solution failed: {e}") from e
+
+    if is_literal and expected_literal is not None:
+        expected_norm = normalize_output(expected_literal)
+        if _strip_trailing_line_ws(output_text) != _strip_trailing_line_ws(expected_norm):
+            checker_ok = False
+            checker_msg = ""
+            if checker_path is not None:
+                try:
+                    checker_ok, checker_msg = _verify_with_checker(
+                        checker_path, idx, input_file, output_text, expected_norm
+                    )
+                except Exception as exc:
+                    checker_msg = f"checker error: {exc}"
+
+            if not checker_ok:
+                detail = f" (checker: {checker_msg})" if checker_msg else ""
+                raise RuntimeError(
+                    f"Sample testcase {idx} output mismatch between spec.py and solution.cpp{detail}:\n"
+                    f"  spec.py expected: {_preview_output(expected_norm)}\n"
+                    f"  solution.cpp got: {_preview_output(output_text)}\n"
+                    f"Update spec.add_sample(...) expected output (or fix solution.cpp)."
+                )
 
     output_file = tc_dir / f"{stem}output{idx}.txt"
     with open(output_file, "w", encoding="utf-8", newline="\n") as f:
@@ -398,43 +469,69 @@ def process_problem(prob_dir, seed, timeout, no_solve, keep, report=False,
     }
 
     exe_path = None
+    checker_path = None
     if not no_solve:
         try:
             exe_path = compile_cpp(prob_dir / "solution.cpp", work_dir=prob_dir)
         except Exception as e:
             raise RuntimeError(f"solution failed: {e}") from e
+        checker_path = load_checker(prob_dir)
 
-    sample_cases, cases = generate_in_memory(spec, seed)
+    try:
+        sample_cases, cases = generate_in_memory(spec, seed)
 
-    dropped = 0
-    written_samples = 0
-    written_cases = 0
+        dropped = 0
+        written_samples = 0
+        written_cases = 0
 
-    for i, values in enumerate(sample_cases, 1):
-        logger.debug(f"  sample testcase {i}/{len(sample_cases)}")
-        errors = validate_case(spec, values)
-        if errors:
-            dropped += 1
-            console.plain(
-                f"drop  sample {i} ({spec.shape_signature(values)}): "
-                + "; ".join(errors[:2])
+        for i, values in enumerate(sample_cases, 1):
+            logger.debug(f"  sample testcase {i}/{len(sample_cases)}")
+            errors = validate_case(spec, values)
+            if errors:
+                dropped += 1
+                console.plain(
+                    f"drop  sample {i} ({spec.shape_signature(values)}): "
+                    + "; ".join(errors[:2])
+                )
+                continue
+            write_testcase(
+                spec,
+                values,
+                tc_dir,
+                "sample",
+                i,
+                exe_path,
+                timeout,
+                no_solve,
+                checker_path=checker_path,
             )
-            continue
-        write_testcase(spec, values, tc_dir, "sample", i, exe_path, timeout, no_solve)
-        written_samples += 1
+            written_samples += 1
 
-    for i, values in enumerate(cases, 1):
-        logger.debug(f"  testcase {i}/{len(cases)}")
-        errors = validate_case(spec, values)
-        if errors:
-            dropped += 1
-            console.plain(
-                f"drop  testcase {i} ({spec.shape_signature(values)}): "
-                + "; ".join(errors[:2])
+        for i, values in enumerate(cases, 1):
+            logger.debug(f"  testcase {i}/{len(cases)}")
+            errors = validate_case(spec, values)
+            if errors:
+                dropped += 1
+                console.plain(
+                    f"drop  testcase {i} ({spec.shape_signature(values)}): "
+                    + "; ".join(errors[:2])
+                )
+                continue
+            write_testcase(
+                spec,
+                values,
+                tc_dir,
+                "",
+                i,
+                exe_path,
+                timeout,
+                no_solve,
+                checker_path=checker_path,
             )
-            continue
-        write_testcase(spec, values, tc_dir, "", i, exe_path, timeout, no_solve)
-        written_cases += 1
+            written_cases += 1
+    finally:
+        if exe_path is not None and not keep:
+            cleanup_exe(exe_path)
 
     custom_dropped = len(getattr(spec, "dropped_custom_cases", []))
     if custom_dropped:
@@ -471,9 +568,6 @@ def process_problem(prob_dir, seed, timeout, no_solve, keep, report=False,
         for line in text.rstrip("\n").splitlines():
             console.line(f"  {line}")
 
-    if exe_path is not None and not keep:
-        cleanup_exe(exe_path)
-
     if not no_solve:
         for f in tc_dir.glob("*.txt"):
             if f.stat().st_size == 0:
@@ -494,7 +588,7 @@ def process_problem(prob_dir, seed, timeout, no_solve, keep, report=False,
                 (
                     "checker",
                     "custom (validated, not in the ZIP)"
-                    if load_checker(prob_dir)
+                    if checker_path
                     else "none (HackerRank compares exactly)",
                 ),
             ]
